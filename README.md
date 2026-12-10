@@ -36,24 +36,32 @@ PowerShell, **as administrator**:
 
 ```powershell
 $d="$env:TEMP\CS-FPS-OS"; iwr https://github.com/Zazzop/CS-FPS-OS/archive/refs/heads/main.zip -OutFile "$d.zip"
-Expand-Archive "$d.zip" $d -Force; & "$d\CS-FPS-OS-main\Run.bat"
+Expand-Archive "$d.zip" $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS-OS-main\CS-FPS-OS.ps1"
 ```
 
-Or download the ZIP, extract it and double-click **`Run.bat`**.
+Or download the ZIP, extract it, right-click **`CS-FPS-OS.ps1`** and choose **Run with PowerShell**. The menu asks for administrator rights once.
 
 ```
-[1] Audit    - process count, RAM, FACEIT readiness (changes nothing)
-[2] Apply    - strip Windows for CS2 + FACEIT
-[3] Restore  - undo the last Apply
+[1] Audit         process count, RAM, hardware, network, FACEIT readiness (read-only)
+[2] Apply ALL     every step below (3-8)
+[3] Services      disable ~100 unneeded services (hardware-aware)
+[4] Tweaks        telemetry, svchost grouping, Widgets, Copilot, Game Bar, mouse, visuals
+[5] Tasks         scheduled tasks + startup apps
+[6] Network       adapter latency tuning, NetBIOS/discovery off, DSCP for CS2
+[7] CS2           fullscreen optimizations off, high-perf GPU, Defender exclusion
+[8] Apps          remove OneDrive + ~50 built-in apps (NOT undoable)
+[9] Restore       undo everything CS-FPS-OS changed (except removed apps)
 ```
 
-**Order:** Audit → Apply → **reboot** → Audit.
+Each menu entry runs one script from [`scripts/`](scripts). Every step makes its own backup, so you can run them one at a time.
+
+**Order:** Audit → Apply ALL (or the steps you want) → **reboot** → Audit.
 
 ## 🔪 What it removes
 
 | Area | What happens |
 |---|---|
-| **Services (~130)** | Telemetry (DiagTrack, WER, PCA, diagnostics), Xbox, Search indexer, SysMain, maps and location, sensors, phone and wallet, remote desktop and registry, WinRM, SMB server, UPnP/SSDP, P2P, smart card, mixed reality, Edge updaters, and per-user sync, contact and clipboard-history services |
+| **Services (~105–125)** | Telemetry (DiagTrack, WER, PCA, diagnostics), Xbox, Search indexer, SysMain, maps and location, sensors, phone and wallet, remote desktop and registry, WinRM, SMB server, UPnP/SSDP, P2P, smart card, mixed reality, Edge updaters, and per-user sync, contact and clipboard-history services |
 | **svchost grouping** | `SvcHostSplitThresholdInKB = 0xFFFFFFFF` merges ~70 `svchost.exe` into ~20 |
 | **Apps (~50)** | Copilot, Widgets, Teams, Outlook, Clipchamp, Xbox apps and Game Bar, Phone Link, Bing apps, Solitaire, Office hub, To Do, Maps, Camera, Feedback Hub, Dev Home, Quick Assist and more, for all users and new users |
 | **OneDrive** | Uninstalled. Your files stay in the OneDrive folder. Use `-KeepOneDrive` to skip this. |
@@ -62,19 +70,47 @@ Or download the ZIP, extract it and double-click **`Run.bat`**.
 | **UI** | No animations, transparency, search box, Task View, Widgets, Chat or Copilot; background UWP apps blocked |
 | **Policies** | Telemetry 0, no ads or suggestions, no consumer app installs, Recall off, Game DVR off |
 
-Hardware groups detect themselves:
+### Built for every gaming PC, not one
 
-- **Wi-Fi, Bluetooth and printing** stay on if they are in use.
-- On a wired PC with no paired Bluetooth devices and no real printer, they are disabled too.
-- Force them on with `-KeepWifi`, `-KeepBluetooth` or `-KeepPrinter`.
+Service groups switch off only when the PC does not need them. **Audit** shows what was detected.
+
+| Group | Kept when |
+|---|---|
+| Printing | a real printer is installed (PDF/XPS printers do not count) |
+| Bluetooth | any Bluetooth device is paired (headset, controller, mouse) |
+| Wi-Fi / WWAN | a wireless adapter is connected, **or** the PC is a laptop |
+| Sensors | the PC is a laptop (auto-brightness, rotation) |
+| Pen service | a touch screen or pen exists |
+| Xbox accessory service | an Xbox controller or wireless adapter is plugged in |
+| SysMain | Windows is on a hard disk (prefetch helps HDDs) |
+| Netlogon, NetBIOS | the PC is joined to a work/school domain |
+
+Detection works whatever the Windows language. Adapter settings use driver registry keywords, not translated names.
+Name matching is culture-invariant: Turkish `I/ı`, for example, cannot break it.
+To force a group on: `scripts\Services.ps1 -KeepWifi -KeepBluetooth -KeepPrinter`.
+
+## 🌐 Network adapter tuning
+
+Applied to every physical adapter, wired or wireless, from any vendor (Intel, Realtek, Killer, Marvell, ASIX and others).
+A setting is changed only if the driver has it **and** accepts the value.
+
+| Setting | Value | Why |
+|---|---|---|
+| Energy-Efficient Ethernet, Green Ethernet, Advanced EEE, GigaLite, Power Saving Mode, Auto Disable Gigabit, ULP, SIPS, Reduce Speed On Power Down | off | Power-saving link states add wake-up latency and cause link drops (Intel I225/I226 is notorious) |
+| Selective Suspend (USB adapters) | off | A suspended USB NIC needs time to wake |
+| Allow the computer to turn off this device | off | Same, at the Windows level |
+| Interrupt Moderation | off | Each packet raises an interrupt at once instead of being batched: lower latency, slightly more CPU |
+| Flow Control | off | Pause frames can stall the link |
+| Large Send Offload v2 (IPv4/IPv6) | off | Large send batches can cause jitter on small packets |
+| Receive Side Scaling | on | Spreads receive work across cores |
+| Link-Layer Topology Discovery, LLDP, File and Printer Sharing bindings | off | LAN discovery chatter a game PC does not need |
+| NetBIOS over TCP/IP | off | Legacy broadcasts (kept on domain PCs) |
+| QoS policy: `cs2.exe` → DSCP 46 | on | Wi-Fi WMM puts it in the Voice queue; routers that honour DSCP prioritise it; others ignore it |
+
+Not changed: TCP auto-tuning, Nagle/`TcpNoDelay` and receive buffers. CS2 traffic is UDP (Steam Datagram Relay), so the classic TCP tweaks do nothing for it.
 
 ## 🎯 What it tunes for CS2
 
-- **Ultimate Performance** power plan, plus:
-  - no USB selective suspend
-  - no PCIe link power saving
-  - no sleep or disk timeouts
-  - hibernation and Fast Startup off
 - `cs2.exe` is found in every Steam library. It gets **fullscreen optimizations off** and the **high-performance GPU**.
 - A **Defender exclusion** covers the CS2 folder and `cs2.exe`. Defender stays on.
 - **Game Mode on**, Game Bar and DVR off.
@@ -82,6 +118,7 @@ Hardware groups detect themselves:
 - Mouse acceleration off on the desktop (CS2 itself uses raw input).
 - Windows Update stays on but never restarts the PC by itself and never pushes drivers.
 - Delivery Optimization P2P is off.
+- **The power plan is not touched.** Keep yours, or the one your vendor ships.
 
 ## 🛡️ What it never touches (FACEIT checks these)
 
@@ -98,6 +135,7 @@ FACEIT AC blocks the game if any of these are off. `tests/Static.Tests.ps1` stop
 | **Defender, Windows Security UI** | It is the switch for Memory Integrity. Ripping Defender out breaks servicing. |
 | **Mitigations, vulnerable driver blocklist** | Kernel-integrity checks |
 | **Audio, network, firewall, WMI, TextInput, camsvc, CaptureService** | Sound, internet, login screen, Discord mic and screen share |
+| **Power plan** | Left as it is |
 
 ## 🚫 Myths it skips on purpose
 
@@ -107,34 +145,46 @@ FACEIT AC blocks the game if any of these are off. `tests/Static.Tests.ps1` stop
 | `bcdedit useplatformclock true` (HPET) | Causes stutter |
 | `disabledynamictick` / `tscsyncpolicy` | No measurable gain |
 | `NetworkThrottlingIndex = 0xFFFFFFFF` | Placebo on modern NICs |
+| `TcpAckFrequency` / `TCPNoDelay` (Nagle) | CS2 uses UDP, so it is unaffected |
+| TCP auto-tuning disabled | Slower downloads, no game benefit |
 | `Win32PrioritySeparation = 0x26` | Already the client default |
 | "GPU Priority = 8" in MMCSS | Documented as *not used* |
 | Disabling VBS/HVCI "for FPS" | FACEIT stops letting you play |
 
 ## ↩️ Undo
 
-`Run.bat` → **[3] Restore**. This puts back every:
+Menu → **[9] Restore**. It undoes every run, newest first, and puts back each:
 
 - service start type
 - registry value
 - scheduled task
 - startup entry
+- network adapter setting, binding and QoS policy
 - Defender exclusion
-- power plan
 
-The backup lives in `C:\ProgramData\CS-FPS-OS\` (`latest.json` plus a timestamped copy). A System Restore point is also created before Apply.
+Each run writes `C:\ProgramData\CS-FPS-OS\backup-<time>.json`, and a System Restore point is created before it.
+Restored backups move to `C:\ProgramData\CS-FPS-OS\restored\`.
 
 **Removed apps are not restored.** Reinstall the ones you want from Microsoft Store.
 
-## ⚙️ Command line
+## ⚙️ Scripts
 
-```powershell
-.\CS-FPS-OS.ps1 -Mode Audit
-.\CS-FPS-OS.ps1 -Mode Apply -Yes [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-SkipAppx]
-.\CS-FPS-OS.ps1 -Mode Restore [-BackupFile C:\ProgramData\CS-FPS-OS\backup-....json]
-```
+| Script | Does |
+|---|---|
+| `CS-FPS-OS.ps1` | Menu (self-elevates) |
+| `scripts\Audit.ps1` | Read-only report |
+| `scripts\All.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-SkipApps]` | Every step |
+| `scripts\Services.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter]` | Services |
+| `scripts\Tweaks.ps1` | Registry tweaks |
+| `scripts\Tasks.ps1` | Scheduled tasks + startup apps |
+| `scripts\Network.ps1` | Network adapters |
+| `scripts\CS2.ps1` | cs2.exe + Defender exclusion |
+| `scripts\Apps.ps1 [-KeepOneDrive]` | App removal |
+| `scripts\Restore.ps1 [-BackupFile <path>]` | Undo |
 
-All changes are data in [`src/profile.psd1`](src/profile.psd1). Edit the lists to make it yours.
+Run any of them from an elevated `powershell -ExecutionPolicy Bypass -File ...`.
+All the lists live in [`src/profile.psd1`](src/profile.psd1). Edit them to make it yours.
+Run the safety tests with `Invoke-Pester .\tests`.
 
 ## ⚠️ Read before you run
 
@@ -146,10 +196,8 @@ All changes are data in [`src/profile.psd1`](src/profile.psd1). Edit the lists t
   - clipboard history
   - Phone Link
   - Widgets and Copilot
-- **Not supported:**
-  - Windows Insider builds (FACEIT does not support them)
-  - PCs joined to a work or school domain
-  - Windows 10: FACEIT requires Windows 11 since Oct 2026
+- **Not supported:** Windows Insider builds (FACEIT does not support them). Windows 10 works, but FACEIT requires Windows 11 since Oct 2026.
+- **Work or school PCs:** domain logon is detected and kept, but ask your IT department first.
 - **Keep installing the monthly Windows update**: FACEIT checks it.
 - **Forbidden drivers are still forbidden.** Old MSI Afterburner (RTCore64), WinRing0-based RGB and fan tools, and Interception trigger FACEIT's *Forbidden driver* error. CS-FPS-OS does not install or remove drivers.
 - Use at your own risk. Make sure the restore point exists before you rely on it.

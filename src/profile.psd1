@@ -29,19 +29,19 @@
         'DiagTrack', 'dmwappushservice', 'diagnosticshub.standardcollector.service', 'WerSvc',
         'wercplsupport', 'PcaSvc', 'InventorySvc', 'DPS', 'WdiServiceHost', 'WdiSystemHost',
         'TroubleshootingSvc', 'diagsvc', 'RetailDemo', 'wisvc', 'whesvc', 'WSAIFabricSvc',
-        # Xbox (CS2 does not use them)
-        'XblAuthManager', 'XblGameSave', 'XboxNetApiSvc', 'XboxGipSvc',
+        # Xbox (CS2 does not use them; XboxGipSvc is in Groups for Xbox pads)
+        'XblAuthManager', 'XblGameSave', 'XboxNetApiSvc',
         # Remote access / sharing / legacy network
         'RemoteRegistry', 'RemoteAccess', 'RasAuto', 'SessionEnv', 'TermService', 'UmRdpService',
         'WinRM', 'RpcLocator', 'SharedAccess', 'iphlpsvc', 'IpxlatCfgSvc', 'lmhosts', 'LanmanServer',
         'WebClient', 'fdPHost', 'FDResPub', 'SSDPSRV', 'upnphost', 'lltdsvc', 'NetTcpPortSharing',
         'PeerDistSvc', 'p2psvc', 'p2pimsvc', 'PNRPsvc', 'PNRPAutoReg', 'NcdAutoSetup', 'NcaSvc',
         'CscService', 'workfolderssvc', 'TrkWks', 'MSiSCSI', 'SNMPTrap','ALG', 'AJRouter',
-        'icssvc', 'WMPNetworkSvc', 'Wecsvc', 'Netlogon', 'ssh-agent',
-        # Search / prefetch (SSD systems)
-        'WSearch', 'SysMain',
+        'icssvc', 'WMPNetworkSvc', 'Wecsvc', 'ssh-agent',
+        # Search indexer (SysMain is in Groups: kept on hard disks)
+        'WSearch',
         # Maps / location / sensors / phone / wallet
-        'MapsBroker', 'lfsvc', 'SensorService', 'SensrSvc', 'SensorDataService', 'PhoneSvc',
+        'MapsBroker', 'lfsvc', 'PhoneSvc',
         'SmsRouter', 'TapiSrv', 'WalletService', 'SEMgrSvc', 'CDPSvc',
         # Smart card / mixed reality / kiosk / misc
         'ScDeviceEnum', 'SCardSvr', 'SCPolicySvc', 'CertPropSvc', 'spectrum', 'perceptionsimulation',
@@ -57,15 +57,47 @@
     UserServices = @(
         'CDPUserSvc', 'OneSyncSvc', 'PimIndexMaintenanceSvc', 'UnistoreSvc', 'UserDataSvc',
         'MessagingService', 'BcastDVRUserService', 'DevicePickerUserSvc', 'DevicesFlowUserSvc',
-        'ConsentUxUserSvc', 'P9RdrService', 'PenService', 'CloudBackupRestoreSvc', 'cbdhsvc', 'NPSMSvc'
+        'ConsentUxUserSvc', 'P9RdrService', 'CloudBackupRestoreSvc', 'cbdhsvc', 'NPSMSvc'
     )
 
-    # Kept unless the matching switch says otherwise.
-    Printer   = @('Spooler', 'PrintNotify')
-    PrinterUser = @('PrintWorkflowUserSvc')
-    Bluetooth = @('bthserv', 'BTAGService', 'BthAvctpSvc')
-    BluetoothUser = @('BluetoothUserService', 'DeviceAssociationBrokerSvc')
-    Wireless  = @('WlanSvc', 'WwanSvc', 'dot3svc', 'wlpasvc', 'WFDSConMgrSvc', 'wcncsvc')
+    # Hardware-dependent groups. Each one is disabled only when its Detect test says the PC
+    # does not need it. -KeepPrinter / -KeepBluetooth / -KeepWifi force a group on.
+    #   Printer   a real (non-PDF/XPS) printer is installed
+    #   Bluetooth a Bluetooth device is paired
+    #   Wifi      a wireless adapter is connected, or the PC is a laptop
+    #   Laptop    a battery exists (sensors drive auto-brightness / rotation)
+    #   Touch     a touch screen or pen digitizer exists
+    #   XboxPad   an Xbox controller or wireless adapter is connected
+    #   Hdd       Windows is on a spinning disk (SysMain prefetch helps there)
+    #   Domain    the PC is joined to a work/school domain
+    Groups = @(
+        @{ Name = 'Printing';        Detect = 'Printer';   Services = @('Spooler', 'PrintNotify'); UserServices = @('PrintWorkflowUserSvc') }
+        @{ Name = 'Bluetooth';       Detect = 'Bluetooth'; Services = @('bthserv', 'BTAGService', 'BthAvctpSvc'); UserServices = @('BluetoothUserService', 'DeviceAssociationBrokerSvc') }
+        @{ Name = 'Wi-Fi / WWAN';    Detect = 'Wifi';      Services = @('WlanSvc', 'WwanSvc', 'dot3svc', 'wlpasvc', 'WFDSConMgrSvc', 'wcncsvc'); UserServices = @() }
+        @{ Name = 'Laptop sensors';  Detect = 'Laptop';    Services = @('SensorService', 'SensrSvc', 'SensorDataService'); UserServices = @() }
+        @{ Name = 'Touch / pen';     Detect = 'Touch';     Services = @(); UserServices = @('PenService') }
+        @{ Name = 'Xbox controller'; Detect = 'XboxPad';   Services = @('XboxGipSvc'); UserServices = @() }
+        @{ Name = 'SysMain (HDD)';   Detect = 'Hdd';       Services = @('SysMain'); UserServices = @() }
+        @{ Name = 'Domain logon';    Detect = 'Domain';    Services = @('Netlogon'); UserServices = @() }
+    )
+
+    # Network adapter advanced properties, by standard / vendor registry keyword, so they work
+    # whatever the driver language. A keyword is set only if the adapter has it and accepts the value.
+    NicProperties = @{
+        # Energy saving that adds wake-up latency or drops the link
+        '*EEE' = '0'; 'EEE' = '0'; 'AdvancedEEE' = '0'; 'EEELinkAdvertisement' = '0'; 'EnableGreenEthernet' = '0'
+        'GigaLite' = '0'; 'PowerSavingMode' = '0'; 'AutoDisableGigabit' = '0'; 'ULPMode' = '0'
+        'SipsEnabled' = '0'; 'ReduceSpeedOnPowerDown' = '0'; '*SelectiveSuspend' = '0'
+        # Latency over throughput
+        '*InterruptModeration' = '0'; '*FlowControl' = '0'; '*LsoV2IPv4' = '0'; '*LsoV2IPv6' = '0'
+        # Spread receive work over cores
+        '*RSS' = '1'
+    }
+    # Protocol bindings turned off on physical adapters: link-layer discovery and SMB server.
+    NicBindings = @('ms_lltdio', 'ms_rspndr', 'ms_lldp', 'ms_server')
+    # DSCP 46 (Expedited Forwarding) on cs2.exe traffic. Wi-Fi WMM maps it to the Voice queue;
+    # wired routers that honour DSCP prioritise it; others ignore it harmlessly.
+    QosDscp = 46
 
     Tasks = @(
         '\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser'

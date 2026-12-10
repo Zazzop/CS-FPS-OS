@@ -36,24 +36,32 @@ PowerShell'i **yönetici olarak** aç:
 
 ```powershell
 $d="$env:TEMP\CS-FPS-OS"; iwr https://github.com/Zazzop/CS-FPS-OS/archive/refs/heads/main.zip -OutFile "$d.zip"
-Expand-Archive "$d.zip" $d -Force; & "$d\CS-FPS-OS-main\Run.bat"
+Expand-Archive "$d.zip" $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS-OS-main\CS-FPS-OS.ps1"
 ```
 
-Ya da ZIP'i indir, klasöre çıkar ve **`Run.bat`** dosyasına çift tıkla.
+Ya da ZIP'i indirip klasöre çıkar. **`CS-FPS-OS.ps1`** dosyasına sağ tıkla ve **PowerShell ile çalıştır**'ı seç. Menü bir kez yönetici izni ister.
 
 ```
-[1] Audit    - işlem sayısı, RAM, FACEIT uygunluğu (hiçbir şeyi değiştirmez)
-[2] Apply    - Windows'u CS2 + FACEIT için sadeleştir
-[3] Restore  - son Apply'ı geri al
+[1] Audit         işlem sayısı, RAM, donanım, ağ, FACEIT uygunluğu (salt okunur)
+[2] Apply ALL     aşağıdaki tüm adımlar (3-8)
+[3] Services      gereksiz ~100 servisi kapat (donanıma göre)
+[4] Tweaks        telemetri, svchost birleştirme, Widgets, Copilot, Game Bar, fare, görsel efektler
+[5] Tasks         zamanlanmış görevler + başlangıç uygulamaları
+[6] Network       adaptör gecikme ayarları, NetBIOS/keşif kapalı, CS2 için DSCP
+[7] CS2           tam ekran iyileştirmeleri kapalı, yüksek performanslı GPU, Defender istisnası
+[8] Apps          OneDrive + ~50 hazır uygulamayı kaldır (GERİ ALINAMAZ)
+[9] Restore       CS-FPS-OS'un yaptığı her şeyi geri al (kaldırılan uygulamalar hariç)
 ```
 
-**Sıra:** Audit → Apply → **yeniden başlat** → Audit.
+Her menü seçeneği [`scripts/`](scripts) klasöründeki bir betiği çalıştırır. Her adım kendi yedeğini alır, bu yüzden adımları tek tek de çalıştırabilirsin.
+
+**Sıra:** Audit → Apply ALL (ya da istediğin adımlar) → **yeniden başlat** → Audit.
 
 ## 🔪 Neleri kaldırır
 
 | Alan | Ne yapılır |
 |---|---|
-| **Servisler (~130)** | Telemetri (DiagTrack, WER, PCA, tanılama), Xbox, arama dizinleyici, SysMain, harita ve konum, sensörler, telefon ve cüzdan, uzak masaüstü ve uzak kayıt defteri, WinRM, SMB sunucusu, UPnP/SSDP, P2P, akıllı kart, karma gerçeklik, Edge güncelleyicileri; ayrıca kullanıcı başına çalışan eşitleme, kişiler ve pano geçmişi servisleri |
+| **Servisler (~105–125)** | Telemetri (DiagTrack, WER, PCA, tanılama), Xbox, arama dizinleyici, SysMain, harita ve konum, sensörler, telefon ve cüzdan, uzak masaüstü ve uzak kayıt defteri, WinRM, SMB sunucusu, UPnP/SSDP, P2P, akıllı kart, karma gerçeklik, Edge güncelleyicileri; ayrıca kullanıcı başına çalışan eşitleme, kişiler ve pano geçmişi servisleri |
 | **svchost birleştirme** | `SvcHostSplitThresholdInKB = 0xFFFFFFFF` ile ~70 `svchost.exe` ~20'ye iner |
 | **Uygulamalar (~50)** | Copilot, Widgets, Teams, Outlook, Clipchamp, Xbox uygulamaları ve Game Bar, Phone Link, Bing uygulamaları, Solitaire, Office, To Do, Haritalar, Kamera, Geri Bildirim Merkezi, Dev Home, Hızlı Yardım ve diğerleri. Mevcut ve yeni açılacak tüm kullanıcılardan kaldırılır. |
 | **OneDrive** | Kaldırılır, dosyaların OneDrive klasöründe kalır. Kaldırılmasın istersen `-KeepOneDrive` kullan. |
@@ -62,15 +70,47 @@ Ya da ZIP'i indir, klasöre çıkar ve **`Run.bat`** dosyasına çift tıkla.
 | **Arayüz** | Animasyon, saydamlık, arama kutusu, Görev Görünümü, Widgets, Sohbet ve Copilot kapanır. Arka planda UWP uygulamaları engellenir. |
 | **İlkeler** | Telemetri 0. Reklam ve öneri yok, otomatik uygulama kurulumu yok. Recall ve Game DVR kapalı. |
 
-**Donanım grupları kendini algılar:** Wi-Fi, Bluetooth ve yazıcı kullanılıyorsa açık kalır. Kablolu bağlantıda, eşleşmiş Bluetooth cihazı ve gerçek yazıcı yoksa bunlar da kapatılır. Açık kalmalarını zorlamak için `-KeepWifi`, `-KeepBluetooth` ya da `-KeepPrinter` kullan.
+### Tek bir PC için değil, tüm oyuncu bilgisayarları için
+
+Servis grupları yalnızca bilgisayarın onlara ihtiyacı yoksa kapanır. Neyin algılandığını **Audit** gösterir.
+
+| Grup | Ne zaman açık kalır |
+|---|---|
+| Yazıcı | Gerçek bir yazıcı kuruluysa (PDF/XPS sayılmaz) |
+| Bluetooth | Eşleşmiş bir Bluetooth cihazı varsa (kulaklık, kol, fare) |
+| Wi-Fi / WWAN | Kablosuz adaptör bağlıysa **veya** bilgisayar laptopsa |
+| Sensörler | Laptopsa (otomatik parlaklık, ekran döndürme) |
+| Kalem servisi | Dokunmatik ekran ya da kalem varsa |
+| Xbox aksesuar servisi | Xbox kolu ya da kablosuz adaptörü takılıysa |
+| SysMain | Windows sabit diskteyse (önbellek HDD'de işe yarar) |
+| Netlogon, NetBIOS | Bilgisayar şirket/okul etki alanına bağlıysa |
+
+Algılama Windows'un dilinden bağımsız çalışır. Adaptör ayarları çevrilmiş adları değil, sürücünün kayıt anahtar kelimelerini kullanır.
+Ad eşleştirme kültürden bağımsızdır; örneğin Türkçe `I/ı` sorunu yaşanmaz.
+Bir grubu zorla açık tutmak için: `scripts\Services.ps1 -KeepWifi -KeepBluetooth -KeepPrinter`.
+
+## 🌐 Ağ adaptörü ayarları
+
+Ayarlar, üreticiden bağımsız olarak kablolu ya da kablosuz her fiziksel adaptöre uygulanır (Intel, Realtek, Killer, Marvell, ASIX ve diğerleri).
+Bir ayar yalnızca sürücüde varsa **ve** sürücü o değeri kabul ediyorsa değiştirilir.
+
+| Ayar | Değer | Neden |
+|---|---|---|
+| Energy-Efficient Ethernet, Green Ethernet, Advanced EEE, GigaLite, Power Saving Mode, Auto Disable Gigabit, ULP, SIPS, Reduce Speed On Power Down | kapalı | Güç tasarrufu modları uyanma gecikmesi ve bağlantı kopması yapar (Intel I225/I226'da sık görülür) |
+| Selective Suspend (USB adaptörler) | kapalı | Askıya alınan USB ağ kartı geç uyanır |
+| "Bilgisayar bu aygıtı kapatabilir" | kapalı | Aynı sorunun Windows tarafı |
+| Interrupt Moderation | kapalı | Her paket hemen kesme üretir: daha düşük gecikme, biraz daha fazla CPU |
+| Flow Control | kapalı | Duraklatma çerçeveleri bağlantıyı bekletebilir |
+| Large Send Offload v2 (IPv4/IPv6) | kapalı | Küçük paketlerde dalgalanma (jitter) yapabilir |
+| Receive Side Scaling | açık | Gelen trafiği çekirdeklere dağıtır |
+| Bağlantı katmanı keşfi, LLDP, Dosya ve Yazıcı Paylaşımı bağlamaları | kapalı | Oyun bilgisayarının ihtiyaç duymadığı LAN keşif trafiği |
+| NetBIOS over TCP/IP | kapalı | Eski yayın trafiği (etki alanındaki bilgisayarlarda açık kalır) |
+| QoS ilkesi: `cs2.exe` → DSCP 46 | açık | Wi-Fi WMM bu trafiği Voice kuyruğuna alır, DSCP destekleyen modemler önceliklendirir, diğerleri yok sayar |
+
+Değiştirilmeyenler: TCP auto-tuning, Nagle/`TcpNoDelay` ve alım tamponları. CS2 UDP kullanır (Steam Datagram Relay), klasik TCP ayarlarının ona etkisi yoktur.
 
 ## 🎯 CS2 için ayarlar
 
-- **Ultimate Performance** güç planı açılır. Ayrıca:
-  - USB askıya alma kapanır.
-  - PCIe güç tasarrufu kapanır.
-  - Uyku ve disk zaman aşımı kalkar.
-  - Hazırda bekletme ve Hızlı Başlatma kapanır.
 - `cs2.exe` tüm Steam kütüphanelerinde aranır. Bulunan exe için:
   - **tam ekran iyileştirmeleri kapanır**
   - **yüksek performanslı GPU** seçilir
@@ -80,6 +120,7 @@ Ya da ZIP'i indir, klasöre çıkar ve **`Run.bat`** dosyasına çift tıkla.
 - Masaüstünde fare ivmesi kapanır. CS2 zaten raw input kullanır.
 - Windows Update açık kalır, ama kendiliğinden yeniden başlatmaz ve sürücü yüklemez.
 - Delivery Optimization P2P kapanır.
+- **Güç planına dokunulmaz.** Kendi planını ya da üreticinin planını kullanmaya devam edersin.
 
 ## 🛡️ Asla dokunmadıkları (FACEIT bunları kontrol eder)
 
@@ -94,6 +135,7 @@ Ya da ZIP'i indir, klasöre çıkar ve **`Run.bat`** dosyasına çift tıkla.
 | **Defender, Windows Güvenliği arayüzü** | Bellek Bütünlüğü anahtarı buradadır. Defender sökülürse güncelleme altyapısı bozulur. |
 | **Exploit korumaları, zararlı sürücü engel listesi** | Kernel bütünlük kontrolü bunlara bakar |
 | **Ses, ağ, güvenlik duvarı, WMI, TextInput, camsvc, CaptureService** | Ses, internet ve giriş ekranı çalışsın; Discord mikrofonu ve ekran paylaşımı bozulmasın |
+| **Güç planı** | Olduğu gibi kalır |
 
 `tests/Static.Tests.ps1`, kodun bu listedeki hiçbir şeyi değiştirmemesini sağlar.
 
@@ -105,34 +147,46 @@ Ya da ZIP'i indir, klasöre çıkar ve **`Run.bat`** dosyasına çift tıkla.
 | `bcdedit useplatformclock true` (HPET) | Takılma yapar |
 | `disabledynamictick` / `tscsyncpolicy` | Ölçülebilir kazanç yok |
 | `NetworkThrottlingIndex = 0xFFFFFFFF` | Modern ağ kartlarında plasebo |
+| `TcpAckFrequency` / `TCPNoDelay` (Nagle) | CS2 UDP kullanır, etkisi yok |
+| TCP auto-tuning kapatmak | İndirmeler yavaşlar, oyuna faydası yok |
 | `Win32PrioritySeparation = 0x26` | Zaten varsayılan değer |
 | MMCSS "GPU Priority = 8" | Belgelere göre kullanılmıyor |
 | "FPS için" VBS/HVCI kapatmak | FACEIT oynatmaz |
 
 ## ↩️ Geri alma
 
-`Run.bat` → **[3] Restore**. Şunlar eski haline döner:
+Menü → **[9] Restore**. Tüm çalıştırmalar en yeniden başlayarak geri alınır. Şunlar eski haline döner:
 
 - servis başlangıç türleri
 - kayıt defteri değerleri
 - zamanlanmış görevler
 - başlangıç uygulamaları
+- ağ adaptörü ayarları, bağlamalar ve QoS ilkesi
 - Defender istisnaları
-- güç planı
 
-Yedek `C:\ProgramData\CS-FPS-OS\` klasöründedir. Ayrıca Apply'dan önce bir Sistem Geri Yükleme noktası oluşturulur.
+Her çalıştırma `C:\ProgramData\CS-FPS-OS\backup-<zaman>.json` dosyasına yedek yazar. Ayrıca öncesinde bir Sistem Geri Yükleme noktası oluşturulur.
+Geri yüklenen yedekler `C:\ProgramData\CS-FPS-OS\restored\` klasörüne taşınır.
 
 **Kaldırılan uygulamalar geri gelmez.** İstediklerini Microsoft Store'dan yeniden kurabilirsin.
 
-## ⚙️ Komut satırı
+## ⚙️ Betikler
 
-```powershell
-.\CS-FPS-OS.ps1 -Mode Audit
-.\CS-FPS-OS.ps1 -Mode Apply -Yes [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-SkipAppx]
-.\CS-FPS-OS.ps1 -Mode Restore
-```
+| Betik | Ne yapar |
+|---|---|
+| `CS-FPS-OS.ps1` | Menü (yönetici iznini kendisi ister) |
+| `scripts\Audit.ps1` | Salt okunur rapor |
+| `scripts\All.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-SkipApps]` | Tüm adımlar |
+| `scripts\Services.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter]` | Servisler |
+| `scripts\Tweaks.ps1` | Kayıt defteri ayarları |
+| `scripts\Tasks.ps1` | Zamanlanmış görevler + başlangıç uygulamaları |
+| `scripts\Network.ps1` | Ağ adaptörleri |
+| `scripts\CS2.ps1` | cs2.exe + Defender istisnası |
+| `scripts\Apps.ps1 [-KeepOneDrive]` | Uygulama kaldırma |
+| `scripts\Restore.ps1 [-BackupFile <yol>]` | Geri alma |
 
-Yapılan tüm değişiklikler [`src/profile.psd1`](src/profile.psd1) dosyasında liste olarak durur. Listeleri düzenleyerek kendine göre ayarlayabilirsin.
+Betiklerin her biri yönetici olarak açılmış `powershell -ExecutionPolicy Bypass -File ...` ile tek başına çalıştırılabilir.
+Tüm listeler [`src/profile.psd1`](src/profile.psd1) dosyasındadır; düzenleyerek kendine göre ayarlayabilirsin.
+Güvenlik testleri için: `Invoke-Pester .\tests`.
 
 ## ⚠️ Çalıştırmadan önce oku
 
@@ -144,10 +198,8 @@ Yapılan tüm değişiklikler [`src/profile.psd1`](src/profile.psd1) dosyasında
   - pano geçmişi
   - Phone Link
   - Widgets ve Copilot
-- **Desteklenmeyenler:**
-  - Insider sürümleri (FACEIT desteklemez)
-  - Şirket veya okul etki alanına bağlı bilgisayarlar
-  - Windows 10 (FACEIT, Ekim 2026'dan beri Windows 11 istiyor)
+- **Desteklenmeyen:** Insider sürümleri (FACEIT desteklemez). Windows 10'da çalışır, ama FACEIT Ekim 2026'dan beri Windows 11 istiyor.
+- **Şirket veya okul bilgisayarları:** Etki alanı girişi algılanır ve korunur, ama önce BT birimine sor.
 - **Aylık Windows güncellemesini kurmaya devam et.** FACEIT bunu kontrol eder.
 - **Yasaklı sürücüler yine yasaktır.** Şu yazılımlar FACEIT'te *Forbidden driver* hatası verir: eski MSI Afterburner (RTCore64), WinRing0 kullanan RGB ve fan araçları, Interception. CS-FPS-OS sürücü kurmaz ve kaldırmaz.
 - Sorumluluk kullanıcıya aittir. Apply'dan sonra geri yükleme noktasının oluştuğunu kontrol et.

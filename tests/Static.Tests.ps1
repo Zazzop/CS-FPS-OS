@@ -5,7 +5,7 @@ BeforeAll {
     $root = Split-Path -Parent $PSScriptRoot
     $cfg = Import-PowerShellDataFile (Join-Path $root 'src\profile.psd1')
     $code = (Get-ChildItem $root -Recurse -Include *.ps1, *.psm1 -Exclude *.Tests.ps1 | ForEach-Object { Get-Content $_.FullName -Raw }) -join "`n"
-    $disabled = @($cfg.Services) + $cfg.UserServices + $cfg.Printer + $cfg.PrinterUser + $cfg.Bluetooth + $cfg.BluetoothUser + $cfg.Wireless
+    $disabled = @($cfg.Services) + $cfg.UserServices + @($cfg.Groups | ForEach-Object { $_.Services; $_.UserServices })
 }
 
 Describe 'FACEIT / Steam safety' {
@@ -33,16 +33,24 @@ Describe 'FACEIT / Steam safety' {
         foreach ($k in 'Microsoft.VCLibs*', 'Microsoft.UI.Xaml*', 'Microsoft.DesktopAppInstaller', 'Microsoft.WindowsStore', 'Microsoft.SecHealthUI') { $cfg.AppxKeep | Should -Contain $k }
         foreach ($a in $cfg.Appx) { ($cfg.AppxKeep | Where-Object { $a -like $_ }) | Should -BeNullOrEmpty }
     }
+    It 'never touches the power plan' {
+        $code | Should -Not -Match 'powercfg|Set-CimInstance.*PowerPlan'
+    }
+    It 'only uses known hardware detectors' {
+        foreach ($g in $cfg.Groups) { $g.Detect | Should -BeIn @('Printer', 'Bluetooth', 'Wifi', 'Laptop', 'Touch', 'XboxPad', 'Hdd', 'Domain') }
+    }
+    It 'keeps TCP/IP, IPv6, QoS scheduler and SMB client bound' {
+        foreach ($b in 'ms_tcpip', 'ms_tcpip6', 'ms_pacer', 'ms_msclient') { $cfg.NicBindings | Should -Not -Contain $b }
+    }
     It 'keeps Steam and FACEIT at startup' {
-        'steam' | Should -Match $cfg.StartupKeep
-        'FACEIT' | Should -Match $cfg.StartupKeep
+        foreach ($n in 'Steam', 'FACEIT', 'Discord', 'TeamSpeak3') { [regex]::IsMatch($n, $cfg.StartupKeep, 'IgnoreCase, CultureInvariant') | Should -BeTrue }
     }
 }
 
 Describe 'Scripts parse' {
-    It '<_> has no syntax errors' -ForEach @('CS-FPS-OS.ps1', 'src\CSFPSOS.psm1') {
+    It '<_> has no syntax errors' -ForEach @(Get-ChildItem (Split-Path -Parent $PSScriptRoot) -Recurse -Include *.ps1, *.psm1 | ForEach-Object FullName) {
         $errs = $null
-        [System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Split-Path -Parent $PSScriptRoot) $_), [ref]$null, [ref]$errs) | Out-Null
+        [System.Management.Automation.Language.Parser]::ParseFile($_, [ref]$null, [ref]$errs) | Out-Null
         $errs | Should -BeNullOrEmpty
     }
 }

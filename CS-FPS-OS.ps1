@@ -1,36 +1,49 @@
 #requires -Version 5.1
 <#
 .SYNOPSIS
-    CS-FPS-OS: strips Windows 11 down to what CS2 + Steam + FACEIT AC need.
-.EXAMPLE
-    .\CS-FPS-OS.ps1                 # menu
-    .\CS-FPS-OS.ps1 -Mode Audit     # read-only: process count, RAM, FACEIT readiness
-    .\CS-FPS-OS.ps1 -Mode Apply -Yes
-    .\CS-FPS-OS.ps1 -Mode Restore
+    CS-FPS-OS menu. Each choice runs one script from .\scripts.
+.DESCRIPTION
+    Right-click > Run with PowerShell, or:
+        powershell -ExecutionPolicy Bypass -File .\CS-FPS-OS.ps1
+    The menu asks for administrator rights once, then stays open until you quit.
+    Every script in .\scripts can also be run on its own (see README).
 #>
-[CmdletBinding()]
-param(
-    [ValidateSet('Menu', 'Audit', 'Apply', 'Restore')] [string]$Mode = 'Menu',
-    [switch]$Yes,
-    [switch]$KeepPrinter,
-    [switch]$KeepBluetooth,
-    [switch]$KeepWifi,
-    [switch]$KeepOneDrive,
-    [switch]$SkipAppx,
-    [string]$BackupFile
-)
 
 $ErrorActionPreference = 'Continue'
-if ($PSVersionTable.PSEdition -eq 'Core') {
-    # AppX cmdlets are unreliable in PowerShell 7; rerun in Windows PowerShell.
-    & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath @PSBoundParameters
-    exit $LASTEXITCODE
+$scripts = Join-Path $PSScriptRoot 'scripts'
+
+# Downloaded ZIPs carry the "from the internet" mark; unblock so child scripts load.
+Get-ChildItem $PSScriptRoot -Recurse -Include *.ps1, *.psm1, *.psd1 -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
+
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+    [Security.Principal.WindowsBuiltInRole]::Administrator)
+# Windows PowerShell 5.1 is required: AppX cmdlets are unreliable in PowerShell 7.
+if (-not $isAdmin -or $PSVersionTable.PSEdition -eq 'Core') {
+    $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+    $arg = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    if ($isAdmin) { & $ps -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath }
+    else {
+        try { Start-Process $ps -ArgumentList $arg -Verb RunAs -ErrorAction Stop }
+        catch { Write-Host 'Administrator rights are required. Accept the UAC prompt to continue.' -ForegroundColor Red; Start-Sleep 3 }
+    }
+    exit
 }
-Import-Module (Join-Path $PSScriptRoot 'src\CSFPSOS.psm1') -Force -DisableNameChecking
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 
-if (-not (Test-CsAdmin)) { Write-Host 'Run as administrator (use Run.bat).' -ForegroundColor Red; exit 1 }
+$menu = @(
+    @{ Key = '1'; Script = 'Audit';    Text = 'Audit         process count, RAM, hardware, network, FACEIT readiness (read-only)' }
+    @{ Key = '2'; Script = 'All';      Text = 'Apply ALL     every step below (3-8)'; Confirm = $true }
+    @{ Key = '3'; Script = 'Services'; Text = 'Services      disable ~100 unneeded services (hardware-aware)'; Confirm = $true }
+    @{ Key = '4'; Script = 'Tweaks';   Text = 'Tweaks        telemetry, svchost grouping, Widgets, Copilot, Game Bar, mouse, visuals'; Confirm = $true }
+    @{ Key = '5'; Script = 'Tasks';    Text = 'Tasks         scheduled tasks + startup apps' ; Confirm = $true }
+    @{ Key = '6'; Script = 'Network';  Text = 'Network       adapter latency tuning, NetBIOS/discovery off, DSCP for CS2'; Confirm = $true }
+    @{ Key = '7'; Script = 'CS2';      Text = 'CS2           fullscreen optimizations off, high-perf GPU, Defender exclusion'; Confirm = $true }
+    @{ Key = '8'; Script = 'Apps';     Text = 'Apps          remove OneDrive + ~50 built-in apps (NOT undoable)'; Confirm = $true; Hard = $true }
+    @{ Key = '9'; Script = 'Restore';  Text = 'Restore       undo everything CS-FPS-OS changed (except removed apps)'; Confirm = $true }
+)
 
-function Show-Banner {
+function Show-Menu {
+    Clear-Host
     Write-Host ''
     Write-Host '   ____ ____        _____ ____  ____         ___  ____  ' -ForegroundColor DarkYellow
     Write-Host '  / ___/ ___|      |  ___|  _ \/ ___|       / _ \/ ___| ' -ForegroundColor DarkYellow
@@ -39,35 +52,32 @@ function Show-Banner {
     Write-Host '  \____|____/      |_|   |_|   |____/       \___/|____/ ' -ForegroundColor White
     Write-Host '        CS2 + FACEIT only Windows. Nothing else runs.' -ForegroundColor DarkGray
     Write-Host ''
-}
-
-function Confirm-Apply {
-    if ($Yes) { return $true }
-    Write-Host ''
-    Write-Host 'This disables ~130 services, removes ~50 built-in apps, uninstalls OneDrive and turns off' -ForegroundColor Yellow
-    Write-Host 'telemetry, Search indexing, Widgets, Copilot, Xbox, Game Bar, remote access and startup apps.' -ForegroundColor Yellow
-    Write-Host 'Everything except app removal is undone by Restore. Kept: FACEIT, Steam, VBS/HVCI, TPM,' -ForegroundColor Yellow
-    Write-Host 'Secure Boot, Windows Update, Defender, audio, network, Discord/TeamSpeak capture.' -ForegroundColor Yellow
-    (Read-Host "`nType YES to continue") -ceq 'YES'
-}
-
-$opts = @{ KeepPrinter = $KeepPrinter; KeepBluetooth = $KeepBluetooth; KeepWifi = $KeepWifi; KeepOneDrive = $KeepOneDrive; SkipAppx = $SkipAppx }
-$restoreArgs = @{}; if ($BackupFile) { $restoreArgs.BackupFile = $BackupFile }
-
-switch ($Mode) {
-    'Audit'   { Get-CsAudit }
-    'Apply'   { if (Confirm-Apply) { Invoke-CsApply @opts } }
-    'Restore' { Invoke-CsRestore @restoreArgs }
-    'Menu' {
-        Show-Banner
-        Write-Host '  [1] Audit    - process count, RAM, FACEIT readiness (changes nothing)'
-        Write-Host '  [2] Apply    - strip Windows for CS2 + FACEIT'
-        Write-Host '  [3] Restore  - undo the last Apply'
-        Write-Host '  [Q] Quit'
-        switch ((Read-Host "`n  Choice").Trim().ToUpper()) {
-            '1' { Get-CsAudit }
-            '2' { if (Confirm-Apply) { Invoke-CsApply @opts } }
-            '3' { Invoke-CsRestore @restoreArgs }
-        }
+    foreach ($m in $menu) {
+        $color = if ($m.Script -eq 'Restore') { 'Cyan' } elseif ($m.ContainsKey('Hard')) { 'Yellow' } else { 'Gray' }
+        Write-Host "  [$($m.Key)] $($m.Text)" -ForegroundColor $color
     }
+    Write-Host '  [Q] Quit'
+    Write-Host ''
+    Write-Host '  Never touched: TPM, Secure Boot, VBS/HVCI, bcdedit, Windows Update, Defender, power plan.' -ForegroundColor DarkGray
+}
+
+while ($true) {
+    Show-Menu
+    $choice = (Read-Host "`n  Choice").Trim().ToUpper()
+    if ($choice -eq 'Q') { break }
+    $item = $menu | Where-Object { $_.Key -eq $choice }
+    if (-not $item) { continue }
+
+    if ($item.ContainsKey('Confirm')) {
+        $word = if ($item.ContainsKey('Hard') -or $item.Script -eq 'All') { 'YES' } else { 'Y' }
+        if ($item.Script -eq 'All') {
+            Write-Host "`n  Disables ~100 services, removes ~50 apps and OneDrive, tunes network adapters." -ForegroundColor Yellow
+            Write-Host '  Everything except app removal is undone by [9] Restore.' -ForegroundColor Yellow
+        }
+        if ((Read-Host "`n  Run '$($item.Script)'? Type $word to continue") -ne $word) { continue }
+    }
+
+    & (Join-Path $scripts "$($item.Script).ps1")
+    Write-Host ''
+    Read-Host '  Press Enter to return to the menu' | Out-Null
 }
