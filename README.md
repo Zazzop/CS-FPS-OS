@@ -36,11 +36,15 @@ Stripped builds such as AtlasOS, ReviOS and Tiny11 fail FACEIT with *"missing se
 PowerShell, **as administrator**:
 
 ```powershell
-$d="$env:TEMP\CS-FPS-OS"; iwr https://github.com/Zazzop/CS-FPS-OS/archive/refs/heads/main.zip -OutFile "$d.zip"
-Expand-Archive "$d.zip" $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS-OS-main\CS-FPS-OS.ps1"
+$v='v1.1.0'; $sha='B47DC5F8C36964B81956E07855CFED1948823414D61F609C9379716D97A3A55A'; $z="$env:TEMP\CS-FPS-OS-$v.zip"; $d="$env:TEMP\CS-FPS-OS-$v"
+iwr "https://github.com/Zazzop/CS-FPS-OS/releases/download/$v/CS-FPS-OS-$v.zip" -OutFile $z -UseBasicParsing
+if ((Get-FileHash $z -Algorithm SHA256).Hash -ne $sha) { Remove-Item $z; throw 'SHA-256 mismatch: download not trusted' }
+Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS-OS.ps1"
 ```
 
-Or download the ZIP, extract it, right-click **`CS-FPS-OS.ps1`** and choose **Run with PowerShell**. The menu asks for administrator rights once.
+The command installs a pinned release and refuses to run it if the SHA-256 does not match ([release notes](https://github.com/Zazzop/CS-FPS-OS/releases/latest)).
+
+Or download the ZIP from [Releases](https://github.com/Zazzop/CS-FPS-OS/releases/latest), check its SHA-256, extract it, right-click **`CS-FPS-OS.ps1`** and choose **Run with PowerShell**. The menu asks for administrator rights once.
 
 ```
 [1] Audit         process count, RAM, hardware, network, FACEIT readiness (read-only)

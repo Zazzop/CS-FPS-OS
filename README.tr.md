@@ -36,11 +36,15 @@ Bu yüzden *"missing security updates"*, TPM ya da HVCI hatası vermez.
 PowerShell'i **yönetici olarak** aç:
 
 ```powershell
-$d="$env:TEMP\CS-FPS-OS"; iwr https://github.com/Zazzop/CS-FPS-OS/archive/refs/heads/main.zip -OutFile "$d.zip"
-Expand-Archive "$d.zip" $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS-OS-main\CS-FPS-OS.ps1"
+$v='v1.1.0'; $sha='B47DC5F8C36964B81956E07855CFED1948823414D61F609C9379716D97A3A55A'; $z="$env:TEMP\CS-FPS-OS-$v.zip"; $d="$env:TEMP\CS-FPS-OS-$v"
+iwr "https://github.com/Zazzop/CS-FPS-OS/releases/download/$v/CS-FPS-OS-$v.zip" -OutFile $z -UseBasicParsing
+if ((Get-FileHash $z -Algorithm SHA256).Hash -ne $sha) { Remove-Item $z; throw 'SHA-256 mismatch: download not trusted' }
+Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS-OS.ps1"
 ```
 
-Ya da ZIP'i indirip klasöre çıkar. **`CS-FPS-OS.ps1`** dosyasına sağ tıkla ve **PowerShell ile çalıştır**'ı seç. Menü bir kez yönetici izni ister.
+Komut sabit bir sürümü indirir. Dosyanın SHA-256 değeri eşleşmezse çalıştırmayı reddeder ([sürüm notları](https://github.com/Zazzop/CS-FPS-OS/releases/latest)).
+
+Ya da ZIP'i [Releases](https://github.com/Zazzop/CS-FPS-OS/releases/latest) sayfasından indir, SHA-256 değerini kontrol et ve klasöre çıkar. **`CS-FPS-OS.ps1`** dosyasına sağ tıkla ve **PowerShell ile çalıştır**'ı seç. Menü bir kez yönetici izni ister.
 
 ```
 [1] Audit         işlem sayısı, RAM, donanım, ağ, FACEIT uygunluğu (salt okunur)
