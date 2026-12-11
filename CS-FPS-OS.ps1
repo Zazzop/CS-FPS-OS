@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 .SYNOPSIS
     CS-FPS-OS menu. Each choice runs one script from .\scripts.
@@ -32,12 +32,13 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 
 $menu = @(
     @{ Key = '1'; Script = 'Audit';    Text = 'Audit         process count, RAM, hardware, network, FACEIT readiness (read-only)' }
+    @{ Key = 'P'; Script = 'All';      Text = 'Preview ALL   show every change Apply ALL would make (changes nothing)'; Args = @{ Preview = $true } }
     @{ Key = '2'; Script = 'All';      Text = 'Apply ALL     every step below (3-8)'; Confirm = $true }
     @{ Key = '3'; Script = 'Services'; Text = 'Services      disable ~100 unneeded services (hardware-aware)'; Confirm = $true }
     @{ Key = '4'; Script = 'Tweaks';   Text = 'Tweaks        telemetry, svchost grouping, Widgets, Copilot, Game Bar, mouse, visuals'; Confirm = $true }
     @{ Key = '5'; Script = 'Tasks';    Text = 'Tasks         scheduled tasks + startup apps' ; Confirm = $true }
     @{ Key = '6'; Script = 'Network';  Text = 'Network       adapter latency tuning, NetBIOS/discovery off, DSCP for CS2'; Confirm = $true }
-    @{ Key = '7'; Script = 'CS2';      Text = 'CS2           fullscreen optimizations off, high-perf GPU, Defender exclusion'; Confirm = $true }
+    @{ Key = '7'; Script = 'CS2';      Text = 'CS2           fullscreen optimizations off, high-performance GPU'; Confirm = $true }
     @{ Key = '8'; Script = 'Apps';     Text = 'Apps          remove OneDrive + ~50 built-in apps (NOT undoable)'; Confirm = $true; Hard = $true }
     @{ Key = '9'; Script = 'Restore';  Text = 'Restore       undo everything CS-FPS-OS changed (except removed apps)'; Confirm = $true }
 )
@@ -58,12 +59,22 @@ function Show-Menu {
     }
     Write-Host '  [Q] Quit'
     Write-Host ''
-    Write-Host '  Never touched: TPM, Secure Boot, VBS/HVCI, bcdedit, Windows Update, Defender, power plan.' -ForegroundColor DarkGray
+    Write-Host '  Never touched: TPM, Secure Boot, VBS/HVCI, bcdedit, Windows Update, Defender, power plan.'
+    if ($script:otherUser) { Write-Host "`n  [!] Signed in as $script:otherUser but running as $env:USERNAME: per-user settings will go to this admin account." -ForegroundColor Yellow } -ForegroundColor DarkGray
 }
+
+# Warn once if a different (admin) account was used to elevate: HKCU settings would miss the gamer.
+$script:otherUser = $null
+try {
+    $shell = Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" | Select-Object -First 1
+    if ($shell -and (Invoke-CimMethod -InputObject $shell -MethodName GetOwnerSid).Sid -ne [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) {
+        $o = Invoke-CimMethod -InputObject $shell -MethodName GetOwner; $script:otherUser = "$($o.Domain)\$($o.User)"
+    }
+} catch { Write-Verbose $_.Exception.Message }
 
 while ($true) {
     Show-Menu
-    $choice = (Read-Host "`n  Choice").Trim().ToUpper()
+    $choice = (Read-Host "`n  Choice").Trim().ToUpperInvariant()
     if ($choice -eq 'Q') { break }
     $item = $menu | Where-Object { $_.Key -eq $choice }
     if (-not $item) { continue }
@@ -77,7 +88,8 @@ while ($true) {
         if ((Read-Host "`n  Run '$($item.Script)'? Type $word to continue") -ne $word) { continue }
     }
 
-    & (Join-Path $scripts "$($item.Script).ps1")
+    $runArgs = if ($item.ContainsKey('Args')) { $item.Args } else { @{} }
+    & (Join-Path $scripts "$($item.Script).ps1") @runArgs
     Write-Host ''
     Read-Host '  Press Enter to return to the menu' | Out-Null
 }

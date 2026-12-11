@@ -42,8 +42,60 @@ Describe 'FACEIT / Steam safety' {
     It 'keeps TCP/IP, IPv6, QoS scheduler and SMB client bound' {
         foreach ($b in 'ms_tcpip', 'ms_tcpip6', 'ms_pacer', 'ms_msclient') { $cfg.NicBindings | Should -Not -Contain $b }
     }
-    It 'keeps Steam and FACEIT at startup' {
-        foreach ($n in 'Steam', 'FACEIT', 'Discord', 'TeamSpeak3') { [regex]::IsMatch($n, $cfg.StartupKeep, 'IgnoreCase, CultureInvariant') | Should -BeTrue }
+    It 'keeps Steam, FACEIT, security, touchpad and OEM tools at startup' {
+        foreach ($n in 'Steam "C:\Program Files (x86)\Steam\steam.exe"', 'FACEIT', 'Discord', 'TeamSpeak3', 'Bitdefender Agent', 'SynTPEnh', 'ArmouryCrate', 'RtkAudUService') {
+            [regex]::IsMatch($n, '\b(?:' + $cfg.StartupKeep + ')', 'IgnoreCase, CultureInvariant') | Should -BeTrue -Because $n
+        }
+    }
+    It 'does not keep an app just because its path contains "Program Files"' {
+        foreach ($n in 'Spotify "C:\Program Files\Spotify\Spotify.exe"', 'OneDrive "C:\Program Files\Microsoft OneDrive\OneDrive.exe"', 'MicrosoftEdgeAutoLaunch "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"') {
+            [regex]::IsMatch($n, '\b(?:' + $cfg.StartupKeep + ')', 'IgnoreCase, CultureInvariant') | Should -BeFalse -Because $n
+        }
+    }
+    It 'keeps PPPoE / dial-up and taskbar calendar services' {
+        foreach ($s in 'RasMan', 'RasAuto', 'SstpSvc', 'TapiSrv', 'UnistoreSvc', 'UserDataSvc') { $cfg.Protected | Should -Contain $s }
+    }
+    It 'keeps Bluetooth pairing UI together with Bluetooth' {
+        $bt = $cfg.Groups | Where-Object Detect -eq 'Bluetooth'
+        foreach ($s in 'DevicePickerUserSvc', 'DevicesFlowUserSvc', 'ConsentUxUserSvc') { $bt.UserServices | Should -Contain $s }
+    }
+    It 'lets Windows Update download on its own (FACEIT blocks unpatched PCs)' {
+        ($cfg.Registry | Where-Object { $_.Name -in 'AUOptions', 'NoAutoUpdate', 'DeferQualityUpdates' }) | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Security model' {
+    BeforeAll { Import-Module (Join-Path (Split-Path -Parent $PSScriptRoot) 'src\CSFPSOS.psm1') -Force -DisableNameChecking }
+    It 'Restore rejects registry paths CS-FPS-OS never writes' {
+        InModuleScope CSFPSOS {
+            $allow = Get-CsRestoreAllowList (Get-CsProfile)
+            foreach ($path in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager', 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\sethc.exe') {
+                Test-CsRestoreRegistry ([pscustomobject]@{ Path = $path; Name = 'x'; Existed = $true; Kind = 'String'; Value = 'evil' }) $allow | Should -BeFalse -Because $path
+            }
+        }
+    }
+    It 'Restore accepts its own settings' {
+        InModuleScope CSFPSOS {
+            $allow = Get-CsRestoreAllowList (Get-CsProfile)
+            Test-CsRestoreRegistry ([pscustomobject]@{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control'; Name = 'SvcHostSplitThresholdInKB'; Existed = $false; Kind = $null; Value = $null }) $allow | Should -BeTrue
+            Test-CsRestoreRegistry ([pscustomobject]@{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\NetBT\Parameters\Interfaces\Tcpip_{12345678-1234-1234-1234-123456789abc}'; Name = 'NetbiosOptions'; Existed = $true; Kind = 'DWord'; Value = 0 }) $allow | Should -BeTrue
+        }
+    }
+    It 'adds no Defender exclusion unless asked' {
+        $code | Should -Match "ContainsKey\('DefenderExclusion'\)"
+    }
+    It 'locks the backup folder to Administrators and SYSTEM' {
+        $code | Should -Match 'SetAccessRuleProtection\(\$true'
+        $code | Should -Match 'Test-CsTrustedFile'
+    }
+    It 'matches names without depending on the user culture' {
+        InModuleScope CSFPSOS {
+            $old = [Threading.Thread]::CurrentThread.CurrentCulture
+            try {
+                [Threading.Thread]::CurrentThread.CurrentCulture = 'tr-TR'
+                Test-CsMatch 'FACEIT' 'faceit' | Should -BeTrue
+            } finally { [Threading.Thread]::CurrentThread.CurrentCulture = $old }
+        }
     }
 }
 

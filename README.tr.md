@@ -43,19 +43,22 @@ Ya da ZIP'i indirip klasöre çıkar. **`CS-FPS-OS.ps1`** dosyasına sağ tıkla
 
 ```
 [1] Audit         işlem sayısı, RAM, donanım, ağ, FACEIT uygunluğu (salt okunur)
+[P] Preview ALL   Apply ALL'ın yapacağı her değişikliği göster (hiçbir şeyi değiştirmez)
 [2] Apply ALL     aşağıdaki tüm adımlar (3-8)
 [3] Services      gereksiz ~100 servisi kapat (donanıma göre)
 [4] Tweaks        telemetri, svchost birleştirme, Widgets, Copilot, Game Bar, fare, görsel efektler
 [5] Tasks         zamanlanmış görevler + başlangıç uygulamaları
 [6] Network       adaptör gecikme ayarları, NetBIOS/keşif kapalı, CS2 için DSCP
-[7] CS2           tam ekran iyileştirmeleri kapalı, yüksek performanslı GPU, Defender istisnası
+[7] CS2           tam ekran iyileştirmeleri kapalı, yüksek performanslı GPU
 [8] Apps          OneDrive + ~50 hazır uygulamayı kaldır (GERİ ALINAMAZ)
 [9] Restore       CS-FPS-OS'un yaptığı her şeyi geri al (kaldırılan uygulamalar hariç)
 ```
 
 Her menü seçeneği [`scripts/`](scripts) klasöründeki bir betiği çalıştırır. Her adım kendi yedeğini alır, bu yüzden adımları tek tek de çalıştırabilirsin.
 
-**Sıra:** Audit → Apply ALL (ya da istediğin adımlar) → **yeniden başlat** → Audit.
+**Sıra:** Audit → **Preview ALL** → Apply ALL (ya da istediğin adımlar) → **yeniden başlat** → Audit.
+
+Her betik `-Preview` seçeneğini de kabul eder. Aynı algılamayı çalıştırır ve yapacağı her değişikliği listeler, ama hiçbir şey yazmaz.
 
 ## 🔪 Neleri kaldırır
 
@@ -66,7 +69,7 @@ Her menü seçeneği [`scripts/`](scripts) klasöründeki bir betiği çalışt�
 | **Uygulamalar (~50)** | Copilot, Widgets, Teams, Outlook, Clipchamp, Xbox uygulamaları ve Game Bar, Phone Link, Bing uygulamaları, Solitaire, Office, To Do, Haritalar, Kamera, Geri Bildirim Merkezi, Dev Home, Hızlı Yardım ve diğerleri. Mevcut ve yeni açılacak tüm kullanıcılardan kaldırılır. |
 | **OneDrive** | Kaldırılır, dosyaların OneDrive klasöründe kalır. Kaldırılmasın istersen `-KeepOneDrive` kullan. |
 | **Zamanlanmış görevler (~30)** | Uyumluluk değerlendirici, CEIP, disk tanılama, geri bildirim, haritalar, Edge ve OneDrive güncelleyicileri |
-| **Başlangıç uygulamaları** | Hepsi kapatılır. Açık kalanlar: Steam, FACEIT, Discord, TeamSpeak ile ekran kartı, ses ve fare/klavye yazılımları. |
+| **Başlangıç uygulamaları** | Hepsi kapatılır. Açık kalanlar: Steam, FACEIT, sesli sohbet uygulamaları, ekran kartı/ses/kulaklık/çevre birimi yazılımları, touchpad sürücüleri, OEM fan ve güç araçları, antivirüs, VPN, şifre yöneticileri ve yayın araçları. |
 | **Arayüz** | Animasyon, saydamlık, arama kutusu, Görev Görünümü, Widgets, Sohbet ve Copilot kapanır. Arka planda UWP uygulamaları engellenir. |
 | **İlkeler** | Telemetri 0. Reklam ve öneri yok, otomatik uygulama kurulumu yok. Recall ve Game DVR kapalı. |
 
@@ -114,11 +117,11 @@ Değiştirilmeyenler: TCP auto-tuning, Nagle/`TcpNoDelay` ve alım tamponları. 
 - `cs2.exe` tüm Steam kütüphanelerinde aranır. Bulunan exe için:
   - **tam ekran iyileştirmeleri kapanır**
   - **yüksek performanslı GPU** seçilir
-- **Defender istisnası:** CS2 klasörü ve `cs2.exe` taranmaz. Defender açık kalır.
+- Defender açık kalır ve istisna eklenmez. `-DefenderExclusion` ile CS2 klasörü için istisna eklenebilir; ayrıntı için [Güvenlik](#-güvenlik) bölümüne bak.
 - **Oyun Modu açılır.** Game Bar ve DVR kapanır.
 - `SystemResponsiveness = 10` yapılır. Gerçek alt sınır budur, daha düşük değer zaten 20'ye yuvarlanır.
 - Masaüstünde fare ivmesi kapanır. CS2 zaten raw input kullanır.
-- Windows Update açık kalır, ama kendiliğinden yeniden başlatmaz ve sürücü yüklemez.
+- Windows Update indirmeye ve kurmaya devam eder (FACEIT güncellenmemiş bilgisayarı engeller). Yalnızca oturum açıkken yeniden başlatmaz ve sürücü yüklemez.
 - Delivery Optimization P2P kapanır.
 - **Güç planına dokunulmaz.** Kendi planını ya da üreticinin planını kullanmaya devam edersin.
 
@@ -133,6 +136,8 @@ Değiştirilmeyenler: TCP auto-tuning, Nagle/`TcpNoDelay` ve alım tamponları. 
 | **FACEIT servisi ve sürücüsü, Steam Client Service** | Yoksa *"The service cannot be started"* ya da VAC hatası çıkar |
 | **W32Time, CryptSvc, kök sertifikalar** | Saat yanlışsa imza doğrulama ve TPM doğrulaması başarısız olur |
 | **Defender, Windows Güvenliği arayüzü** | Bellek Bütünlüğü anahtarı buradadır. Defender sökülürse güncelleme altyapısı bozulur. |
+| **RasMan, SstpSvc, TapiSrv, RasAuto** | PPPoE ile internete bağlanan (birçok ülkede DSL/fiber) bilgisayarlar bunlara ihtiyaç duyar |
+| **UnistoreSvc, UserDataSvc** | Görev çubuğu takvimi, Başlat ve Ayarlar |
 | **Exploit korumaları, zararlı sürücü engel listesi** | Kernel bütünlük kontrolü bunlara bakar |
 | **Ses, ağ, güvenlik duvarı, WMI, TextInput, camsvc, CaptureService** | Ses, internet ve giriş ekranı çalışsın; Discord mikrofonu ve ekran paylaşımı bozulmasın |
 | **Güç planı** | Olduğu gibi kalır |
@@ -162,10 +167,11 @@ Menü → **[9] Restore**. Tüm çalıştırmalar en yeniden başlayarak geri al
 - zamanlanmış görevler
 - başlangıç uygulamaları
 - ağ adaptörü ayarları, bağlamalar ve QoS ilkesi
-- Defender istisnaları
+- Defender istisnaları (eklediysen)
 
 Her çalıştırma `C:\ProgramData\CS-FPS-OS\backup-<zaman>.json` dosyasına yedek yazar. Ayrıca öncesinde bir Sistem Geri Yükleme noktası oluşturulur.
 Geri yüklenen yedekler `C:\ProgramData\CS-FPS-OS\restored\` klasörüne taşınır.
+Restore her yedeği kullanmadan önce denetler; ayrıntı için [Güvenlik](#-güvenlik) bölümüne bak.
 
 **Kaldırılan uygulamalar geri gelmez.** İstediklerini Microsoft Store'dan yeniden kurabilirsin.
 
@@ -175,18 +181,30 @@ Geri yüklenen yedekler `C:\ProgramData\CS-FPS-OS\restored\` klasörüne taşın
 |---|---|
 | `CS-FPS-OS.ps1` | Menü (yönetici iznini kendisi ister) |
 | `scripts\Audit.ps1` | Salt okunur rapor |
-| `scripts\All.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-SkipApps]` | Tüm adımlar |
+| `scripts\All.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-DefenderExclusion] [-SkipApps] [-Preview]` | Tüm adımlar |
 | `scripts\Services.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter]` | Servisler |
 | `scripts\Tweaks.ps1` | Kayıt defteri ayarları |
 | `scripts\Tasks.ps1` | Zamanlanmış görevler + başlangıç uygulamaları |
 | `scripts\Network.ps1` | Ağ adaptörleri |
-| `scripts\CS2.ps1` | cs2.exe + Defender istisnası |
+| `scripts\CS2.ps1 [-DefenderExclusion]` | cs2.exe ayarları; isteğe bağlı Defender istisnası |
 | `scripts\Apps.ps1 [-KeepOneDrive]` | Uygulama kaldırma |
 | `scripts\Restore.ps1 [-BackupFile <yol>]` | Geri alma |
 
-Betiklerin her biri yönetici olarak açılmış `powershell -ExecutionPolicy Bypass -File ...` ile tek başına çalıştırılabilir.
+Betiklerin her biri yönetici olarak açılmış `powershell -ExecutionPolicy Bypass -File ...` ile tek başına çalıştırılabilir. Her adım betiği `-Preview` da kabul eder; önizleme yönetici izni gerektirmez.
 Tüm listeler [`src/profile.psd1`](src/profile.psd1) dosyasındadır; düzenleyerek kendine göre ayarlayabilirsin.
-Güvenlik testleri için: `Invoke-Pester .\tests`.
+Güvenlik testleri için: `Invoke-Pester .\tests`. CI bu testleri her push'ta PSScriptAnalyzer ve tam bir önizleme çalıştırmasıyla birlikte koşturur.
+
+Her çalıştırma, yedeğinin yanına bir kayıt dosyası da yazar: `C:\ProgramData\CS-FPS-OS\log-<zaman>.txt`.
+
+## 🔒 Güvenlik
+
+CS-FPS-OS yönetici olarak çalışır. Bu yüzden hem çalıştırması hem geri alması güvenli olacak şekilde tasarlandı. Tehdit modelinin tamamı [SECURITY.md](SECURITY.md) dosyasında.
+
+- **Korumalı yedekler.** `C:\ProgramData\CS-FPS-OS` klasörüne yalnızca Administrators ve SYSTEM erişebilir. Restore her yedeğin sahibini denetler ve yalnızca CS-FPS-OS'un kendisinin yazabileceği girdileri uygular. Klasöre bırakılmış sahte bir yedekle başka ayarlar değiştirilemez.
+- **Varsayılan olarak antivirüs kör noktası yok.** Defender açık kalır ve istisna eklenmez. `-DefenderExclusion` CS2 klasörünü taramadan çıkarır. Ancak Steam kütüphanelerine kullanıcı yazabildiği için zararlı yazılım o klasörde Defender'dan saklanabilir. Kazancı yalnızca biraz daha hızlı yüklemedir.
+- **Güvenlik yamaları gelmeye devam eder.** Windows Update duraklatılmaz ve "yalnızca bildir" moduna alınmaz. Sadece sen oynarken bilgisayarı yeniden başlatmaz.
+- **Kernel bütünlüğüne dokunulmaz.** `bcdedit` kullanılmaz; VBS/HVCI/Secure Boot/TPM ve exploit korumaları değiştirilmez. Testler ve CI bunu zorunlu kılar.
+- **Doğru hesap.** Yönetici izni veren hesap oturum açmış oyuncu değilse uyarı alırsın. Aksi halde kullanıcıya özel ayarlar yanlış profile yazılırdı.
 
 ## ⚠️ Çalıştırmadan önce oku
 

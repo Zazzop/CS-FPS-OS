@@ -20,7 +20,11 @@
         'WinDefend', 'WdNisSvc', 'Sense', 'MDCoreSvc', 'SgrmBroker', 'HvHost', 'vmcompute',
         'AarSvc', 'CredentialEnrollmentManagerUserSvc', 'UdkUserSvc', 'WpnService', 'WpnUserService',
         'TokenBroker', 'wlidsvc', 'NgcSvc', 'NgcCtnrSvc', 'WbioSrvc', 'Themes', 'DoSvc',
-        'InstallService', 'VaultSvc', 'StorSvc', 'webthreatdefsvc', 'webthreatdefusersvc'
+        'InstallService', 'VaultSvc', 'StorSvc', 'webthreatdefsvc', 'webthreatdefusersvc',
+        # PPPoE / dial-up internet (common for DSL/fibre worldwide) needs the RAS + telephony chain
+        'RasMan', 'RasAuto', 'SstpSvc', 'TapiSrv',
+        # Taskbar calendar flyout, Start and Settings read user data through these
+        'UnistoreSvc', 'UserDataSvc'
     )
 
     # Disabled (Start = 4). Missing services are skipped.
@@ -32,7 +36,7 @@
         # Xbox (CS2 does not use them; XboxGipSvc is in Groups for Xbox pads)
         'XblAuthManager', 'XblGameSave', 'XboxNetApiSvc',
         # Remote access / sharing / legacy network
-        'RemoteRegistry', 'RemoteAccess', 'RasAuto', 'SessionEnv', 'TermService', 'UmRdpService',
+        'RemoteRegistry', 'RemoteAccess', 'SessionEnv', 'TermService', 'UmRdpService',
         'WinRM', 'RpcLocator', 'SharedAccess', 'iphlpsvc', 'IpxlatCfgSvc', 'lmhosts', 'LanmanServer',
         'WebClient', 'fdPHost', 'FDResPub', 'SSDPSRV', 'upnphost', 'lltdsvc', 'NetTcpPortSharing',
         'PeerDistSvc', 'p2psvc', 'p2pimsvc', 'PNRPsvc', 'PNRPAutoReg', 'NcdAutoSetup', 'NcaSvc',
@@ -42,12 +46,12 @@
         'WSearch',
         # Maps / location / sensors / phone / wallet
         'MapsBroker', 'lfsvc', 'PhoneSvc',
-        'SmsRouter', 'TapiSrv', 'WalletService', 'SEMgrSvc', 'CDPSvc',
+        'SmsRouter', 'WalletService', 'SEMgrSvc', 'CDPSvc',
         # Smart card / mixed reality / kiosk / misc
         'ScDeviceEnum', 'SCardSvr', 'SCPolicySvc', 'CertPropSvc', 'spectrum', 'perceptionsimulation',
         'MixedRealityOpenXRSvc', 'SharedRealitySvc', 'AxInstSV', 'AppMgmt', 'EntAppSvc',
         'AssignedAccessManagerSvc', 'autotimesvc', 'WpcMonSvc', 'NaturalAuthentication', 'PushToInstall',
-        'GraphicsPerfSvc', 'fhsvc', 'SDRSVC', 'wbengine', 'Fax', 'stisvc', 'WiaRpc',
+        'GraphicsPerfSvc', 'fhsvc', 'SDRSVC', 'wbengine',
         # Edge background updaters (WebView2 keeps working, it just stops auto-updating)
         'edgeupdate', 'edgeupdatem', 'MicrosoftEdgeElevationService'
     )
@@ -55,9 +59,8 @@
     # Per-user service templates: Start = 4 and UserServiceFlags = 0 stop the per-logon copy
     # (<name>_xxxxx) from being created at all.
     UserServices = @(
-        'CDPUserSvc', 'OneSyncSvc', 'PimIndexMaintenanceSvc', 'UnistoreSvc', 'UserDataSvc',
-        'MessagingService', 'BcastDVRUserService', 'DevicePickerUserSvc', 'DevicesFlowUserSvc',
-        'ConsentUxUserSvc', 'P9RdrService', 'CloudBackupRestoreSvc', 'cbdhsvc', 'NPSMSvc'
+        'CDPUserSvc', 'OneSyncSvc', 'PimIndexMaintenanceSvc',
+        'MessagingService', 'BcastDVRUserService', 'P9RdrService', 'CloudBackupRestoreSvc', 'cbdhsvc', 'NPSMSvc'
     )
 
     # Hardware-dependent groups. Each one is disabled only when its Detect test says the PC
@@ -71,8 +74,8 @@
     #   Hdd       Windows is on a spinning disk (SysMain prefetch helps there)
     #   Domain    the PC is joined to a work/school domain
     Groups = @(
-        @{ Name = 'Printing';        Detect = 'Printer';   Services = @('Spooler', 'PrintNotify'); UserServices = @('PrintWorkflowUserSvc') }
-        @{ Name = 'Bluetooth';       Detect = 'Bluetooth'; Services = @('bthserv', 'BTAGService', 'BthAvctpSvc'); UserServices = @('BluetoothUserService', 'DeviceAssociationBrokerSvc') }
+        @{ Name = 'Printing';        Detect = 'Printer';   Services = @('Spooler', 'PrintNotify', 'Fax', 'stisvc', 'WiaRpc'); UserServices = @('PrintWorkflowUserSvc') }
+        @{ Name = 'Bluetooth';       Detect = 'Bluetooth'; Services = @('bthserv', 'BTAGService', 'BthAvctpSvc'); UserServices = @('BluetoothUserService', 'DeviceAssociationBrokerSvc', 'DevicePickerUserSvc', 'DevicesFlowUserSvc', 'ConsentUxUserSvc') }
         @{ Name = 'Wi-Fi / WWAN';    Detect = 'Wifi';      Services = @('WlanSvc', 'WwanSvc', 'dot3svc', 'wlpasvc', 'WFDSConMgrSvc', 'wcncsvc'); UserServices = @() }
         @{ Name = 'Laptop sensors';  Detect = 'Laptop';    Services = @('SensorService', 'SensrSvc', 'SensorDataService'); UserServices = @() }
         @{ Name = 'Touch / pen';     Detect = 'Touch';     Services = @(); UserServices = @('PenService') }
@@ -160,9 +163,10 @@
         'NVIDIACorp.*', 'AdvancedMicroDevicesInc*', 'RealtekSemiconductorCorp.*'
     )
 
-    # Startup entries (Run keys) that stay enabled. Everything else is switched off the same
+    # Startup entries (Run keys) that stay enabled: game / voice / drivers / peripherals, security and VPN
+    # software, password managers, OEM fan and power tools, touchpads, streaming tools. Everything else is switched off the same
     # way Task Manager does it (StartupApproved), so it is reversible.
-    StartupKeep = 'steam|faceit|discord|teamspeak|ts3|nvidia|nvcontainer|amd|radeon|realtek|rtk|audio|logi|razer|steelseries|zowie|hyperx|wooting|corsair|icue|glorious|ctfmon'
+    StartupKeep = 'steam|faceit|discord|teamspeak|ts3|mumble|nvidia|nvcontainer|amd|radeon|intel|igfx|realtek|rtk|audio|nahimic|sonic|voicemeeter|wave|poly|plantronics|jabra|sennheiser|epos|beyerdynamic|audeze|astro|turtle|creative|fiio|logi|razer|steelseries|zowie|hyperx|wooting|corsair|icue|glorious|pulsar|vaxee|lamzu|endgame|finalmouse|synaptics|syntp|elan|etd|ctfmon|armoury|asus|rog|msi|dragon|gigabyte|aorus|lenovo|vantage|legion|dell|alienware|omen|acer|predator|nitrosense|clevo|controlcenter|defender|securityhealth|bitdefender|kaspersky|avast|avg|eset|egui|norton|malwarebytes|mcafee|sophos|webroot|trend|avira|f-secure|panda|comodo|nordvpn|protonvpn|windscribe|mullvad|expressvpn|surfshark|wireguard|openvpn|tailscale|bitwarden|1password|keepass|dashlane|lastpass|yubi|obs|streamlabs|elgato|streamdeck|nvbroadcast|broadcast'
 
     # Registry values. HKCU applies to the account that runs the script.
     Registry = @(
@@ -217,9 +221,9 @@
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'BackgroundModeEnabled'; Kind = 'DWord'; Value = 0 }
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'HubsSidebarEnabled'; Kind = 'DWord'; Value = 0 }
 
-        # --- Windows Update: stays ON (FACEIT checks patch level) but never restarts or pushes drivers ---
+        # --- Windows Update: downloads and installs as usual (FACEIT blocks unpatched PCs), but never restarts
+        #     while you are logged on and never pushes drivers ---
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'; Name = 'NoAutoRebootWithLoggedOnUsers'; Kind = 'DWord'; Value = 1 }
-        @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'; Name = 'AUOptions'; Kind = 'DWord'; Value = 2 }
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'; Name = 'ExcludeWUDriversInQualityUpdate'; Kind = 'DWord'; Value = 1 }
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'; Name = 'DODownloadMode'; Kind = 'DWord'; Value = 0 }
 
@@ -247,6 +251,8 @@
         @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'; Name = 'ShowTaskViewButton'; Kind = 'DWord'; Value = 0 }
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'; Name = 'LetAppsRunInBackground'; Kind = 'DWord'; Value = 2 }
         @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications'; Name = 'GlobalUserDisabled'; Kind = 'DWord'; Value = 1 }
+
+        @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize'; Name = 'StartupDelayInMSec'; Kind = 'DWord'; Value = 0 }
 
         # --- Defender tray icon only (Defender itself stays on) ---
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender Security Center\Systray'; Name = 'HideSystray'; Kind = 'DWord'; Value = 1 }

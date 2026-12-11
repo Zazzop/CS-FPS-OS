@@ -43,19 +43,22 @@ Or download the ZIP, extract it, right-click **`CS-FPS-OS.ps1`** and choose **Ru
 
 ```
 [1] Audit         process count, RAM, hardware, network, FACEIT readiness (read-only)
+[P] Preview ALL   show every change Apply ALL would make (changes nothing)
 [2] Apply ALL     every step below (3-8)
 [3] Services      disable ~100 unneeded services (hardware-aware)
 [4] Tweaks        telemetry, svchost grouping, Widgets, Copilot, Game Bar, mouse, visuals
 [5] Tasks         scheduled tasks + startup apps
 [6] Network       adapter latency tuning, NetBIOS/discovery off, DSCP for CS2
-[7] CS2           fullscreen optimizations off, high-perf GPU, Defender exclusion
+[7] CS2           fullscreen optimizations off, high-performance GPU
 [8] Apps          remove OneDrive + ~50 built-in apps (NOT undoable)
 [9] Restore       undo everything CS-FPS-OS changed (except removed apps)
 ```
 
 Each menu entry runs one script from [`scripts/`](scripts). Every step makes its own backup, so you can run them one at a time.
 
-**Order:** Audit → Apply ALL (or the steps you want) → **reboot** → Audit.
+**Order:** Audit → **Preview ALL** → Apply ALL (or the steps you want) → **reboot** → Audit.
+
+Every script also takes `-Preview`. It runs the same detection and prints each change it would make, without writing anything.
 
 ## 🔪 What it removes
 
@@ -66,7 +69,7 @@ Each menu entry runs one script from [`scripts/`](scripts). Every step makes its
 | **Apps (~50)** | Copilot, Widgets, Teams, Outlook, Clipchamp, Xbox apps and Game Bar, Phone Link, Bing apps, Solitaire, Office hub, To Do, Maps, Camera, Feedback Hub, Dev Home, Quick Assist and more, for all users and new users |
 | **OneDrive** | Uninstalled. Your files stay in the OneDrive folder. Use `-KeepOneDrive` to skip this. |
 | **Scheduled tasks (~30)** | Compatibility Appraiser, CEIP, disk diagnostics, feedback, maps, flighting, family safety, Edge and OneDrive updaters |
-| **Startup apps** | Everything is switched off except Steam, FACEIT, Discord, TeamSpeak and GPU, audio and mouse/keyboard software |
+| **Startup apps** | Switched off, except: Steam, FACEIT, voice apps, GPU/audio/headset/peripheral software, touchpad drivers, OEM fan and power tools, antivirus, VPNs, password managers and streaming tools |
 | **UI** | No animations, transparency, search box, Task View, Widgets, Chat or Copilot; background UWP apps blocked |
 | **Policies** | Telemetry 0, no ads or suggestions, no consumer app installs, Recall off, Game DVR off |
 
@@ -112,11 +115,11 @@ Not changed: TCP auto-tuning, Nagle/`TcpNoDelay` and receive buffers. CS2 traffi
 ## 🎯 What it tunes for CS2
 
 - `cs2.exe` is found in every Steam library. It gets **fullscreen optimizations off** and the **high-performance GPU**.
-- A **Defender exclusion** covers the CS2 folder and `cs2.exe`. Defender stays on.
+- Defender stays on with no exclusions. `-DefenderExclusion` adds one for the CS2 folder: see [Security](#-security).
 - **Game Mode on**, Game Bar and DVR off.
 - `SystemResponsiveness = 10`. This is the real minimum: anything lower is clamped to 20.
 - Mouse acceleration off on the desktop (CS2 itself uses raw input).
-- Windows Update stays on but never restarts the PC by itself and never pushes drivers.
+- Windows Update keeps downloading and installing (FACEIT blocks unpatched PCs). It only stops restarting while you are signed in, and it never pushes drivers.
 - Delivery Optimization P2P is off.
 - **The power plan is not touched.** Keep yours, or the one your vendor ships.
 
@@ -133,6 +136,8 @@ FACEIT AC blocks the game if any of these are off. `tests/Static.Tests.ps1` stop
 | **FACEIT service + driver, Steam Client Service** | Without them: *"The service cannot be started"*, VAC errors |
 | **W32Time, CryptSvc, root certificates** | A wrong clock breaks signature checks and TPM attestation |
 | **Defender, Windows Security UI** | It is the switch for Memory Integrity. Ripping Defender out breaks servicing. |
+| **RasMan, SstpSvc, TapiSrv, RasAuto** | PPPoE internet (DSL/fibre in many countries) needs them |
+| **UnistoreSvc, UserDataSvc** | Taskbar calendar, Start and Settings |
 | **Mitigations, vulnerable driver blocklist** | Kernel-integrity checks |
 | **Audio, network, firewall, WMI, TextInput, camsvc, CaptureService** | Sound, internet, login screen, Discord mic and screen share |
 | **Power plan** | Left as it is |
@@ -160,10 +165,11 @@ Menu → **[9] Restore**. It undoes every run, newest first, and puts back each:
 - scheduled task
 - startup entry
 - network adapter setting, binding and QoS policy
-- Defender exclusion
+- Defender exclusion (if you added one)
 
 Each run writes `C:\ProgramData\CS-FPS-OS\backup-<time>.json`, and a System Restore point is created before it.
 Restored backups move to `C:\ProgramData\CS-FPS-OS\restored\`.
+Restore checks every backup before using it: see [Security](#-security).
 
 **Removed apps are not restored.** Reinstall the ones you want from Microsoft Store.
 
@@ -173,18 +179,30 @@ Restored backups move to `C:\ProgramData\CS-FPS-OS\restored\`.
 |---|---|
 | `CS-FPS-OS.ps1` | Menu (self-elevates) |
 | `scripts\Audit.ps1` | Read-only report |
-| `scripts\All.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-SkipApps]` | Every step |
+| `scripts\All.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-DefenderExclusion] [-SkipApps] [-Preview]` | Every step |
 | `scripts\Services.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter]` | Services |
 | `scripts\Tweaks.ps1` | Registry tweaks |
 | `scripts\Tasks.ps1` | Scheduled tasks + startup apps |
 | `scripts\Network.ps1` | Network adapters |
-| `scripts\CS2.ps1` | cs2.exe + Defender exclusion |
+| `scripts\CS2.ps1 [-DefenderExclusion]` | cs2.exe tuning; optional Defender exclusion |
 | `scripts\Apps.ps1 [-KeepOneDrive]` | App removal |
 | `scripts\Restore.ps1 [-BackupFile <path>]` | Undo |
 
-Run any of them from an elevated `powershell -ExecutionPolicy Bypass -File ...`.
+Run any of them from an elevated `powershell -ExecutionPolicy Bypass -File ...`. Every step script also accepts `-Preview`, which works without admin rights.
 All the lists live in [`src/profile.psd1`](src/profile.psd1). Edit them to make it yours.
-Run the safety tests with `Invoke-Pester .\tests`.
+Run the safety tests with `Invoke-Pester .\tests`. CI runs them on every push, together with PSScriptAnalyzer and a full preview run.
+
+Each run also writes a log next to its backup: `C:\ProgramData\CS-FPS-OS\log-<time>.txt`.
+
+## 🔒 Security
+
+CS-FPS-OS runs as administrator, so it is built to be safe to run and safe to undo. The full threat model is in [SECURITY.md](SECURITY.md).
+
+- **Hardened backups.** `C:\ProgramData\CS-FPS-OS` is locked to Administrators and SYSTEM. Restore checks each backup's owner. It applies only entries that CS-FPS-OS itself could have written. A planted backup cannot be used to change other settings.
+- **No antivirus blind spots by default.** Defender stays on with no exclusions. `-DefenderExclusion` excludes the CS2 folder. Steam libraries are user-writable, so that folder would be a place malware could hide from Defender. The gain is only faster loading.
+- **Patches keep flowing.** Windows Update is not paused or set to notify-only. It just stops restarting the PC while you play.
+- **Kernel integrity untouched.** There is no `bcdedit`, no VBS/HVCI/Secure Boot/TPM change and no mitigation change. Tests and CI enforce it.
+- **Right account.** If the elevated account is not the signed-in gamer, you get a warning before per-user settings go to the wrong profile.
 
 ## ⚠️ Read before you run
 

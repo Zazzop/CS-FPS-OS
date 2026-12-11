@@ -1,9 +1,8 @@
 #requires -Version 5.1
-#requires -RunAsAdministrator
-<# Runs every step: Services, Tweaks, Tasks, Network, CS2, then Apps. #>
-param([switch]$KeepPrinter, [switch]$KeepBluetooth, [switch]$KeepWifi, [switch]$KeepOneDrive, [switch]$SkipApps)
+<# Runs every step: Services, Tweaks, Tasks, Network, CS2, then Apps. -Preview shows the whole plan without changing anything. #>
+[CmdletBinding()]
+param([switch]$KeepPrinter, [switch]$KeepBluetooth, [switch]$KeepWifi, [switch]$KeepOneDrive, [switch]$DefenderExclusion, [switch]$SkipApps, [switch]$Preview)
 Import-Module (Join-Path $PSScriptRoot '..\src\CSFPSOS.psm1') -Force -DisableNameChecking
 $steps = @('Services', 'Tweaks', 'Tasks', 'Network', 'CS2')
 if (-not $SkipApps) { $steps += 'Apps' }
-[void]$PSBoundParameters.Remove('SkipApps')
-Invoke-CsRun -Steps $steps -Options $PSBoundParameters
+Invoke-CsRun -Steps $steps -Options $PSBoundParameters -Preview:$Preview
