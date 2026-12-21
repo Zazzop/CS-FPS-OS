@@ -105,4 +105,10 @@ Describe 'Scripts parse' {
         [System.Management.Automation.Language.Parser]::ParseFile($_, [ref]$null, [ref]$errs) | Out-Null
         $errs | Should -BeNullOrEmpty
     }
+    # "if (...) { ... } -ForegroundColor Red" parses, but runs "-ForegroundColor" as a command.
+    It '<_> has no parameter left outside its command' -ForEach @(Get-ChildItem (Split-Path -Parent $PSScriptRoot) -Recurse -Include *.ps1, *.psm1 | ForEach-Object FullName) {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($_, [ref]$null, [ref]$null)
+        $stray = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and "$($n.CommandElements[0].Extent.Text)" -like '-*' }, $true)
+        ($stray | ForEach-Object { "line $($_.Extent.StartLineNumber): $($_.Extent.Text)" }) | Should -BeNullOrEmpty
+    }
 }
