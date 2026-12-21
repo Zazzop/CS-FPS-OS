@@ -93,7 +93,19 @@ Describe 'Security model' {
         }
     }
     It 'adds no Defender exclusion unless asked' {
-        $code | Should -Match "ContainsKey\('DefenderExclusion'\)"
+        InModuleScope CSFPSOS -Parameters @{ Library = "$TestDrive" } {
+            param($Library)
+            $game = Join-Path $Library 'steamapps\common\Counter-Strike Global Offensive'
+            New-Item -ItemType Directory $game | Out-Null
+            Mock Get-CsSteamLibraries { $Library }
+            Mock Get-CsCs2Exe { }
+            Mock Get-MpPreference { [pscustomobject]@{ ExclusionPath = @() } }
+            Mock Add-MpPreference { }
+            Step-CS2 (New-CsState 'CS2') (Get-CsProfile) @{}
+            Should -Invoke Add-MpPreference -Times 0 -Exactly
+            Step-CS2 (New-CsState 'CS2') (Get-CsProfile) @{ DefenderExclusion = $true }
+            Should -Invoke Add-MpPreference -Times 1 -Exactly -ParameterFilter { $ExclusionPath -eq $game }
+        }
     }
     It 'locks the backup folder to Administrators and SYSTEM' {
         $code | Should -Match 'SetAccessRuleProtection\(\$true'
