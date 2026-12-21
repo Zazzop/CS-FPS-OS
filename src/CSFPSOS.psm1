@@ -126,6 +126,19 @@ function Set-CsRegValue {
     $true
 }
 
+# A few service keys (DPS, TrkWks, WdiServiceHost, WdiSystemHost) are read-only even for administrators.
+# The service manager may still accept the change.
+function Set-CsServiceStartValue([string]$Name, [int]$Start) {
+    $key = "HKLM:\SYSTEM\CurrentControlSet\Services\$Name"
+    try { Set-ItemProperty -Path $key -Name Start -Value $Start -Type DWord -ErrorAction Stop }
+    catch {
+        $mode = @{ 2 = 'auto'; 3 = 'demand'; 4 = 'disabled' }[$Start]
+        if (-not $mode) { throw }
+        & sc.exe config $Name start= $mode | Out-Null
+        if ((Get-CsRegValue $key 'Start') -ne $Start) { throw }
+    }
+}
+
 function Set-CsServiceStart {
     param($State, [string]$Name, [int]$Start = 4, [switch]$UserTemplate)
     $key = "HKLM:\SYSTEM\CurrentControlSet\Services\$Name"
@@ -135,7 +148,7 @@ function Set-CsServiceStart {
     if ($oldStart -eq $Start -and (-not $UserTemplate -or $oldFlags -eq 0)) { return $false }
     if ($script:Preview) { Write-Ok "disable $Name"; return $true }
     try {
-        Set-ItemProperty -Path $key -Name Start -Value $Start -Type DWord -ErrorAction Stop
+        Set-CsServiceStartValue $Name $Start
         if ($UserTemplate) { Set-ItemProperty -Path $key -Name UserServiceFlags -Value 0 -Type DWord -ErrorAction Stop }
     } catch {
         Write-Bad "$Name : $($_.Exception.Message.Trim())"
@@ -549,7 +562,7 @@ function Restore-CsBackup([string]$File, $Allow, $P) {
         $key = "HKLM:\SYSTEM\CurrentControlSet\Services\$($v.Name)"
         if (-not (Test-Path $key)) { Write-Skip "$($v.Name): service was removed since, nothing to restore"; continue }
         try {
-            if ($null -ne $v.Start) { Set-ItemProperty $key -Name Start -Value ([int]$v.Start) -Type DWord -ErrorAction Stop }
+            if ($null -ne $v.Start) { Set-CsServiceStartValue $v.Name ([int]$v.Start) }
             if ($v.UserTemplate) {
                 if ($null -ne $v.UserServiceFlags) { Set-ItemProperty $key -Name UserServiceFlags -Value ([int]$v.UserServiceFlags) -Type DWord }
                 else { Remove-ItemProperty $key -Name UserServiceFlags -ErrorAction SilentlyContinue }
@@ -605,8 +618,9 @@ function Invoke-CsRestore {
     if (-not (Test-CsAdmin)) { throw 'Administrator rights are required.' }
     if (-not (Test-Path $script:BackupDir)) { Write-Skip "Nothing to restore (no $script:BackupDir)"; return }
     Initialize-CsBackupDir
-    $files = if ($BackupFile) { @(Get-Item $BackupFile) }
-             else { @(Get-ChildItem $script:BackupDir -Filter 'backup-*.json' -ErrorAction SilentlyContinue | Sort-Object Name -Descending) }
+    # @() must wrap the whole "if": it unrolls a single file, and .Count on that throws in strict mode.
+    $files = @(if ($BackupFile) { Get-Item $BackupFile }
+               else { Get-ChildItem $script:BackupDir -Filter 'backup-*.json' -ErrorAction SilentlyContinue | Sort-Object Name -Descending })
     if (-not $files.Count) { Write-Skip "Nothing to restore (no backups in $script:BackupDir)"; return }
     $p = Get-CsProfile
     $allow = Get-CsRestoreAllowList $p
