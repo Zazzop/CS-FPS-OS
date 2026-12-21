@@ -72,7 +72,7 @@ Her betik `-Preview` seçeneğini de kabul eder. Aynı algılamayı çalıştır
 | **Servisler (~105–125)** | Telemetri (DiagTrack, WER, PCA, tanılama), Xbox, arama dizinleyici, SysMain, harita ve konum, sensörler, telefon ve cüzdan, uzak masaüstü ve uzak kayıt defteri, WinRM, SMB sunucusu, UPnP/SSDP, P2P, akıllı kart, karma gerçeklik, Edge güncelleyicileri; ayrıca kullanıcı başına çalışan eşitleme, kişiler ve pano geçmişi servisleri |
 | **svchost birleştirme** | `SvcHostSplitThresholdInKB = 0xFFFFFFFF` ile ~70 `svchost.exe` ~20'ye iner |
 | **Uygulamalar (~50)** | Copilot, Widgets, Teams, Outlook, Clipchamp, Xbox uygulamaları ve Game Bar, Phone Link, Bing uygulamaları, Solitaire, Office, To Do, Haritalar, Kamera, Geri Bildirim Merkezi, Dev Home, Hızlı Yardım ve diğerleri. Mevcut ve yeni açılacak tüm kullanıcılardan kaldırılır. |
-| **OneDrive** | Kaldırılır, dosyaların OneDrive klasöründe kalır. Kaldırılmasın istersen `-KeepOneDrive` kullan. |
+| **OneDrive** | Kaldırılır, dosyaların OneDrive klasöründe kalır. Kalsın istersen `-KeepOneDrive` kullan: eşitleme, görevleri ve başlangıç kaydı da açık kalır. |
 | **Zamanlanmış görevler (~30)** | Uyumluluk değerlendirici, CEIP, disk tanılama, geri bildirim, haritalar, Edge ve OneDrive güncelleyicileri |
 | **Başlangıç uygulamaları** | Hepsi kapatılır. Açık kalanlar: Steam, FACEIT, sesli sohbet uygulamaları, ekran kartı/ses/kulaklık/çevre birimi yazılımları, touchpad sürücüleri, OEM fan ve güç araçları, antivirüs, VPN, şifre yöneticileri ve yayın araçları. |
 | **Arayüz** | Animasyon, saydamlık, arama kutusu, Görev Görünümü, Widgets, Sohbet ve Copilot kapanır. Arka planda UWP uygulamaları engellenir. |
@@ -173,6 +173,7 @@ Menü → **[9] Restore**. Tüm çalıştırmalar en yeniden başlayarak geri al
 - başlangıç uygulamaları
 - ağ adaptörü ayarları, bağlamalar ve QoS ilkesi
 - Defender istisnaları (eklediysen)
+- Recall özelliği (açıktıysa)
 
 Her çalıştırma `C:\ProgramData\CS-FPS-OS\backup-<zaman>.json` dosyasına yedek yazar. Ayrıca öncesinde bir Sistem Geri Yükleme noktası oluşturulur.
 Geri yüklenen yedekler `C:\ProgramData\CS-FPS-OS\restored\` klasörüne taşınır.
@@ -188,8 +189,8 @@ Restore her yedeği kullanmadan önce denetler; ayrıntı için [Güvenlik](#-g�
 | `scripts\Audit.ps1` | Salt okunur rapor |
 | `scripts\All.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-DefenderExclusion] [-SkipApps] [-Preview]` | Tüm adımlar |
 | `scripts\Services.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter]` | Servisler |
-| `scripts\Tweaks.ps1` | Kayıt defteri ayarları |
-| `scripts\Tasks.ps1` | Zamanlanmış görevler + başlangıç uygulamaları |
+| `scripts\Tweaks.ps1 [-KeepOneDrive]` | Kayıt defteri ayarları |
+| `scripts\Tasks.ps1 [-KeepOneDrive]` | Zamanlanmış görevler + başlangıç uygulamaları |
 | `scripts\Network.ps1` | Ağ adaptörleri |
 | `scripts\CS2.ps1 [-DefenderExclusion]` | cs2.exe ayarları; isteğe bağlı Defender istisnası |
 | `scripts\Apps.ps1 [-KeepOneDrive]` | Uygulama kaldırma |
@@ -197,7 +198,7 @@ Restore her yedeği kullanmadan önce denetler; ayrıntı için [Güvenlik](#-g�
 
 Betiklerin her biri yönetici olarak açılmış `powershell -ExecutionPolicy Bypass -File ...` ile tek başına çalıştırılabilir. Her adım betiği `-Preview` da kabul eder; önizleme yönetici izni gerektirmez.
 Tüm listeler [`src/profile.psd1`](src/profile.psd1) dosyasındadır; düzenleyerek kendine göre ayarlayabilirsin.
-Güvenlik testleri için: `Invoke-Pester .\tests`. CI bu testleri her push'ta PSScriptAnalyzer ve tam bir önizleme çalıştırmasıyla birlikte koşturur.
+Güvenlik testleri için: `Invoke-Pester .\tests`. CI bu testleri her push'ta PSScriptAnalyzer ve tam bir önizleme çalıştırmasıyla birlikte koşturur. Ayrıca Services, Tweaks, Tasks ve CS2 adımlarını tek kullanımlık bir Windows makinesinde gerçekten uygular, geri alır ve fark kalırsa hata verir.
 
 Her çalıştırma, yedeğinin yanına bir kayıt dosyası da yazar: `C:\ProgramData\CS-FPS-OS\log-<zaman>.txt`.
 

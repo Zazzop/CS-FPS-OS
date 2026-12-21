@@ -13,6 +13,7 @@ $script:AllSteps  = @('Services', 'Tweaks', 'Tasks', 'Network', 'CS2', 'Apps')
 $script:Preview   = $false
 $script:HwCache   = @{}
 $script:QosName   = 'CS-FPS-OS CS2'
+$script:RestoreFailed = 0
 $script:SidAdmins = New-Object System.Security.Principal.SecurityIdentifier 'S-1-5-32-544'
 $script:SidSystem = New-Object System.Security.Principal.SecurityIdentifier 'S-1-5-18'
 
@@ -89,6 +90,7 @@ function New-CsState([string[]]$Steps) {
         NicBindings = New-Object System.Collections.ArrayList
         NicPower    = New-Object System.Collections.ArrayList
         QosPolicies = New-Object System.Collections.ArrayList
+        Features    = New-Object System.Collections.ArrayList
         AppxRemoved = New-Object System.Collections.ArrayList
     }
 }
@@ -210,12 +212,13 @@ function Test-CsHardware([string]$Kind) {
 }
 
 # ---------------------------------------------------------------- steps
+function Test-CsOption($O, [string]$Name) { [bool]($O.ContainsKey($Name) -and $O[$Name]) }
+
 function Step-Services($State, $P, $O) {
     Write-Step 'Services'
     $svc = @($P.Services); $user = @($P.UserServices)
     foreach ($g in $P.Groups) {
-        $forced = $O.ContainsKey("Keep$($g.Detect)") -and $O["Keep$($g.Detect)"]
-        if ($forced -or (Test-CsHardware $g.Detect)) { Write-Skip "$($g.Name): needed on this PC, kept"; continue }
+        if ((Test-CsOption $O "Keep$($g.Detect)") -or (Test-CsHardware $g.Detect)) { Write-Skip "$($g.Name): needed on this PC, kept"; continue }
         $svc += $g.Services; $user += $g.UserServices
         Write-Host "  [*] $($g.Name): not needed on this PC" -ForegroundColor White
     }
@@ -228,29 +231,36 @@ function Step-Services($State, $P, $O) {
 function Step-Tweaks($State, $P, $O) {
     Write-Step 'System tweaks: telemetry, svchost grouping, Search, Widgets, Copilot, Game Bar, mouse, visuals'
     $n = 0
-    foreach ($r in $P.Registry) { if (Set-CsRegValue $State $r.Path $r.Name $r.Kind $r.Value) { $n++ } }
-    Write-Ok "$n of $(@($P.Registry).Count) values changed (the rest were already set)"
+    $values = @($P.Registry)
+    if (Test-CsOption $O 'KeepOneDrive') { $values = @($values | Where-Object { $_.Path -notlike '*\Windows\OneDrive' }); Write-Skip 'OneDrive sync: kept' }
+    foreach ($r in $values) { if (Set-CsRegValue $State $r.Path $r.Name $r.Kind $r.Value) { $n++ } }
+    Write-Ok "$n of $($values.Count) values changed (the rest were already set)"
     # DISM throws a terminating error without admin rights (preview) or on editions without Recall.
     $feat = try { Get-WindowsOptionalFeature -Online -FeatureName 'Recall' -ErrorAction Stop } catch { $null }
     if ($feat -and $feat.State -eq 'Enabled') {
-        if (-not $script:Preview) { Disable-WindowsOptionalFeature -Online -FeatureName 'Recall' -NoRestart -ErrorAction SilentlyContinue | Out-Null }
+        if (-not $script:Preview) {
+            Disable-WindowsOptionalFeature -Online -FeatureName 'Recall' -NoRestart -ErrorAction SilentlyContinue | Out-Null
+            [void]$State.Features.Add('Recall')
+        }
         Write-Ok 'Recall off'
     }
 }
 
-function Get-CsTaskTargets($P) {
+function Get-CsTaskTargets($P, [bool]$KeepOneDrive = $false) {
+    $patterns = @($P.TaskPatterns | Where-Object { -not ($KeepOneDrive -and $_ -like 'OneDrive*') })
     $all = @(Get-ScheduledTask -ErrorAction SilentlyContinue)
     $named = foreach ($full in $P.Tasks) {
         $i = $full.LastIndexOf('\')
         $all | Where-Object { $_.TaskPath -eq $full.Substring(0, $i + 1) -and $_.TaskName -eq $full.Substring($i + 1) }
     }
-    @($named) + @($all | Where-Object { $tn = $_.TaskName; $_.TaskPath -eq '\' -and @($P.TaskPatterns | Where-Object { $tn -like $_ }).Count })
+    @($named) + @($all | Where-Object { $tn = $_.TaskName; $_.TaskPath -eq '\' -and @($patterns | Where-Object { $tn -like $_ }).Count })
 }
 
 function Step-Tasks($State, $P, $O) {
     Write-Step 'Scheduled tasks'
     $t = 0
-    foreach ($task in Get-CsTaskTargets $P) {
+    $keepOneDrive = Test-CsOption $O 'KeepOneDrive'
+    foreach ($task in Get-CsTaskTargets $P $keepOneDrive) {
         if ($task.State -eq 'Disabled') { continue }
         if ($script:Preview) { Write-Ok "disable task $($task.TaskPath)$($task.TaskName)"; $t++; continue }
         try {
@@ -261,7 +271,7 @@ function Step-Tasks($State, $P, $O) {
     Write-Ok "$t tasks disabled"
 
     Write-Step 'Startup apps (kept: game, voice, drivers, peripherals, security/VPN, OEM tools)'
-    $keep = '\b(?:' + $P.StartupKeep + ')'   # word start only: "rog" must not match "Program Files"
+    $keep = '\b(?:' + $P.StartupKeep + $(if ($keepOneDrive) { '|onedrive' }) + ')'   # word start only: "rog" must not match "Program Files"
     $off = [byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
     foreach ($r in Get-CsRunKeys) {
         if (-not (Test-Path $r.Run)) { continue }
@@ -362,7 +372,7 @@ function Step-CS2($State, $P, $O) {
 
     # Opt-in only: an exclusion on a user-writable folder (Steam libraries are) is a place where
     # malware can hide from Defender. The FPS gain is limited to load times.
-    if (-not ($O.ContainsKey('DefenderExclusion') -and $O.DefenderExclusion)) {
+    if (-not (Test-CsOption $O 'DefenderExclusion')) {
         Write-Skip 'Defender exclusion: off by default (use -DefenderExclusion, see README "Security")'
         return
     }
@@ -379,7 +389,7 @@ function Step-CS2($State, $P, $O) {
 }
 
 function Step-Apps($State, $P, $O) {
-    if (-not ($O.ContainsKey('KeepOneDrive') -and $O.KeepOneDrive)) {
+    if (-not (Test-CsOption $O 'KeepOneDrive')) {
         Write-Step 'OneDrive (your files stay in the OneDrive folder)'
         $setup = @("$env:SystemRoot\System32\OneDriveSetup.exe", "$env:SystemRoot\SysWOW64\OneDriveSetup.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
         $present = (Get-Process OneDrive -ErrorAction SilentlyContinue) -or (Test-Path "$env:LOCALAPPDATA\Microsoft\OneDrive\OneDrive.exe") -or (Test-Path "$env:ProgramFiles\Microsoft OneDrive\OneDrive.exe")
@@ -461,8 +471,8 @@ function Invoke-CsRun {
             } catch { Write-Bad "No restore point: $($_.Exception.Message.Trim()). The JSON backup still covers every change." }
         }
         foreach ($s in $ordered) {
-            & "Step-$s" $state $p $Options
-            Save-CsState $state      # after every step, so a crash never loses the record
+            try { & "Step-$s" $state $p $Options }
+            finally { Save-CsState $state }   # also when a step fails halfway, so Restore can undo its first half
         }
         Write-Step 'Done'
         if ($Preview) { Write-Host '  Preview finished. Run the same step without Preview to apply it.' -ForegroundColor Magenta }
@@ -479,20 +489,25 @@ function Invoke-CsRun {
 
 # ---------------------------------------------------------------- restore (validated)
 function Get-CsRestoreAllowList($P) {
-    $paths = @($P.Registry | ForEach-Object { $_.Path }) + @(Get-CsRunKeys | ForEach-Object { $_.Approved }) + @(
+    # Exact values. Being next to an allowed value in the same key is not enough.
+    $values = @($P.Registry | ForEach-Object { "$($_.Path)|$($_.Name)" }) + @(
+        'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\QoS|Do not use NLA'
+        'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore|SystemRestorePointCreationFrequency'
+    )
+    # Keys whose value names are startup entries or the path of cs2.exe.
+    $paths = @(Get-CsRunKeys | ForEach-Object { $_.Approved }) + @(
         'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'
         'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
-        'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\QoS'
-        'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'
     )
     $services = @($P.Services) + $P.UserServices + @($P.Groups | ForEach-Object { $_.Services; $_.UserServices })
     $tasks = @(Get-CsTaskTargets $P | ForEach-Object { "$($_.TaskPath)|$($_.TaskName)" })
-    @{ Paths = $paths; Services = $services; Tasks = $tasks }
+    @{ Values = $values; Paths = $paths; Services = $services; Tasks = $tasks }
 }
 
 function Test-CsRestoreRegistry($Entry, $Allow) {
     $nbt = '^HKLM:\\SYSTEM\\CurrentControlSet\\Services\\NetBT\\Parameters\\Interfaces\\Tcpip_\{[0-9A-Fa-f-]{36}\}$'
-    ($Allow.Paths -contains $Entry.Path -or $Entry.Path -match $nbt) -and
+    ($Allow.Values -contains "$($Entry.Path)|$($Entry.Name)" -or $Allow.Paths -contains $Entry.Path -or
+        ($Entry.Path -match $nbt -and $Entry.Name -eq 'NetbiosOptions')) -and
         (-not $Entry.Existed -or $Entry.Kind -in 'String', 'ExpandString', 'Binary', 'DWord', 'QWord', 'MultiString')
 }
 
@@ -507,7 +522,7 @@ function Resolve-CsAdapterName($Entry) {
 function Restore-CsBackup([string]$File, $Allow, $P) {
     $s = Get-Content $File -Raw | ConvertFrom-Json
     Write-Step "Restoring $(Split-Path $File -Leaf) ($($s.Created))"
-    $rejected = 0
+    $rejected = 0; $failed = 0; $done = 0
 
     # Reverse order, so a value set twice ends at its first (original) state.
     $reg = @($s.Registry); [array]::Reverse($reg)
@@ -523,22 +538,26 @@ function Restore-CsBackup([string]$File, $Allow, $P) {
             } elseif (Test-Path $r.Path) {
                 Remove-ItemProperty -Path $r.Path -Name $r.Name -ErrorAction SilentlyContinue
             }
-        } catch { Write-Bad "$($r.Path)\$($r.Name): $($_.Exception.Message.Trim())" }
+            $done++
+        } catch { $failed++; Write-Bad "$($r.Path)\$($r.Name): $($_.Exception.Message.Trim())" }
     }
-    Write-Ok "$(@($s.Registry).Count) registry values"
+    Write-Ok "$done registry values"
+    $done = 0
 
     foreach ($v in @($s.Services)) {
         if ($Allow.Services -notcontains $v.Name -or ($null -ne $v.Start -and [int]$v.Start -notin 0..4)) { $rejected++; Write-Bad "rejected service entry: $($v.Name)"; continue }
         $key = "HKLM:\SYSTEM\CurrentControlSet\Services\$($v.Name)"
+        if (-not (Test-Path $key)) { Write-Skip "$($v.Name): service was removed since, nothing to restore"; continue }
         try {
             if ($null -ne $v.Start) { Set-ItemProperty $key -Name Start -Value ([int]$v.Start) -Type DWord -ErrorAction Stop }
             if ($v.UserTemplate) {
                 if ($null -ne $v.UserServiceFlags) { Set-ItemProperty $key -Name UserServiceFlags -Value ([int]$v.UserServiceFlags) -Type DWord }
                 else { Remove-ItemProperty $key -Name UserServiceFlags -ErrorAction SilentlyContinue }
             }
-        } catch { Write-Bad "$($v.Name): $($_.Exception.Message.Trim())" }
+            $done++
+        } catch { $failed++; Write-Bad "$($v.Name): $($_.Exception.Message.Trim())" }
     }
-    Write-Ok "$(@($s.Services).Count) services"
+    Write-Ok "$done services"
 
     foreach ($t in @($s.Tasks)) {
         if ($Allow.Tasks -notcontains "$($t.Path)|$($t.Name)") { $rejected++; Write-Bad "rejected task: $($t.Path)$($t.Name)"; continue }
@@ -567,10 +586,16 @@ function Restore-CsBackup([string]$File, $Allow, $P) {
         Write-Ok "$(@($s.NicProps).Count + @($s.NicPower).Count + @($s.NicBindings).Count + @($s.QosPolicies).Count) network settings"
     }
 
+    if ($s.PSObject.Properties['Features'] -and @($s.Features) -contains 'Recall') {
+        try { Enable-WindowsOptionalFeature -Online -FeatureName 'Recall' -NoRestart -ErrorAction Stop | Out-Null; Write-Ok 'Recall feature back' }
+        catch { $failed++; Write-Bad "Recall: $($_.Exception.Message.Trim())" }
+    }
+
     if (@($s.AppxRemoved).Count) {
         Write-Bad ('Removed apps are not restored. Reinstall the ones you want from Microsoft Store: ' + (@($s.AppxRemoved) -join ', '))
     }
     if ($rejected) { Write-Bad "$rejected entries were rejected. The backup may have been edited." }
+    $script:RestoreFailed = $failed
 }
 
 function Invoke-CsRestore {
@@ -591,6 +616,7 @@ function Invoke-CsRestore {
     foreach ($f in $files) {
         if (-not (Test-CsTrustedFile $f.FullName)) { Write-Bad "Skipped $($f.Name): not owned by Administrators or SYSTEM"; continue }
         Restore-CsBackup $f.FullName $allow $p
+        if ($script:RestoreFailed) { Write-Bad "$($script:RestoreFailed) entries of $($f.Name) failed. The backup stays in place: run Restore again after a reboot."; continue }
         Move-Item $f.FullName $done -Force
         $n++
     }

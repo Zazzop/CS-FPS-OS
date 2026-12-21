@@ -74,6 +74,17 @@ Describe 'Security model' {
             }
         }
     }
+    It 'Restore rejects other values in a key CS-FPS-OS does write to' {
+        InModuleScope CSFPSOS {
+            $allow = Get-CsRestoreAllowList (Get-CsProfile)
+            foreach ($e in @(
+                    @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control'; Name = 'LsaBootCheck' }
+                    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'; Name = 'NoAutoUpdate' }
+                    @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\NetBT\Parameters\Interfaces\Tcpip_{12345678-1234-1234-1234-123456789abc}'; Name = 'NameServerList' })) {
+                Test-CsRestoreRegistry ([pscustomobject]@{ Path = $e.Path; Name = $e.Name; Existed = $true; Kind = 'DWord'; Value = 1 }) $allow | Should -BeFalse -Because $e.Name
+            }
+        }
+    }
     It 'Restore accepts its own settings' {
         InModuleScope CSFPSOS {
             $allow = Get-CsRestoreAllowList (Get-CsProfile)
@@ -96,6 +107,34 @@ Describe 'Security model' {
                 Test-CsMatch 'FACEIT' 'faceit' | Should -BeTrue
             } finally { [Threading.Thread]::CurrentThread.CurrentCulture = $old }
         }
+    }
+}
+
+Describe 'KeepOneDrive' {
+    BeforeAll {
+        Import-Module (Join-Path (Split-Path -Parent $PSScriptRoot) 'src\CSFPSOS.psm1') -Force -DisableNameChecking
+        Mock -ModuleName CSFPSOS Get-ScheduledTask {
+            foreach ($n in 'OneDrive Reporting Task-S-1', 'MicrosoftEdgeUpdateTaskMachineCore') { [pscustomobject]@{ TaskPath = '\'; TaskName = $n; State = 'Ready' } }
+        }
+    }
+    It 'leaves the OneDrive tasks alone, and only those' {
+        InModuleScope CSFPSOS {
+            @(Get-CsTaskTargets (Get-CsProfile) $false).TaskName | Should -Contain 'OneDrive Reporting Task-S-1'
+            @(Get-CsTaskTargets (Get-CsProfile) $true).TaskName | Should -Be @('MicrosoftEdgeUpdateTaskMachineCore')
+        }
+    }
+    It 'does not write the policy that stops OneDrive from syncing' {
+        InModuleScope CSFPSOS {
+            Mock Set-CsRegValue { $false }
+            Mock Get-WindowsOptionalFeature { }
+            Step-Tweaks $null (Get-CsProfile) @{ KeepOneDrive = $true }
+            Should -Invoke Set-CsRegValue -Times 0 -Exactly -ParameterFilter { $Name -eq 'DisableFileSyncNGSC' }
+            Step-Tweaks $null (Get-CsProfile) @{}
+            Should -Invoke Set-CsRegValue -Times 1 -Exactly -ParameterFilter { $Name -eq 'DisableFileSyncNGSC' }
+        }
+    }
+    It 'is a switch of every script it affects' {
+        foreach ($s in 'All', 'Tweaks', 'Tasks', 'Apps') { (Get-Command (Join-Path $root "scripts\$s.ps1")).Parameters.Keys | Should -Contain 'KeepOneDrive' }
     }
 }
 

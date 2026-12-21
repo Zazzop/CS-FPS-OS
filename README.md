@@ -72,7 +72,7 @@ Every script also takes `-Preview`. It runs the same detection and prints each c
 | **Services (~105–125)** | Telemetry (DiagTrack, WER, PCA, diagnostics), Xbox, Search indexer, SysMain, maps and location, sensors, phone and wallet, remote desktop and registry, WinRM, SMB server, UPnP/SSDP, P2P, smart card, mixed reality, Edge updaters, and per-user sync, contact and clipboard-history services |
 | **svchost grouping** | `SvcHostSplitThresholdInKB = 0xFFFFFFFF` merges ~70 `svchost.exe` into ~20 |
 | **Apps (~50)** | Copilot, Widgets, Teams, Outlook, Clipchamp, Xbox apps and Game Bar, Phone Link, Bing apps, Solitaire, Office hub, To Do, Maps, Camera, Feedback Hub, Dev Home, Quick Assist and more, for all users and new users |
-| **OneDrive** | Uninstalled. Your files stay in the OneDrive folder. Use `-KeepOneDrive` to skip this. |
+| **OneDrive** | Uninstalled. Your files stay in the OneDrive folder. Use `-KeepOneDrive` to keep it: sync, its tasks and its startup entry then stay on too. |
 | **Scheduled tasks (~30)** | Compatibility Appraiser, CEIP, disk diagnostics, feedback, maps, flighting, family safety, Edge and OneDrive updaters |
 | **Startup apps** | Switched off, except: Steam, FACEIT, voice apps, GPU/audio/headset/peripheral software, touchpad drivers, OEM fan and power tools, antivirus, VPNs, password managers and streaming tools |
 | **UI** | No animations, transparency, search box, Task View, Widgets, Chat or Copilot; background UWP apps blocked |
@@ -171,6 +171,7 @@ Menu → **[9] Restore**. It undoes every run, newest first, and puts back each:
 - startup entry
 - network adapter setting, binding and QoS policy
 - Defender exclusion (if you added one)
+- the Recall feature (if it was on)
 
 Each run writes `C:\ProgramData\CS-FPS-OS\backup-<time>.json`, and a System Restore point is created before it.
 Restored backups move to `C:\ProgramData\CS-FPS-OS\restored\`.
@@ -186,8 +187,8 @@ Restore checks every backup before using it: see [Security](#-security).
 | `scripts\Audit.ps1` | Read-only report |
 | `scripts\All.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-DefenderExclusion] [-SkipApps] [-Preview]` | Every step |
 | `scripts\Services.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter]` | Services |
-| `scripts\Tweaks.ps1` | Registry tweaks |
-| `scripts\Tasks.ps1` | Scheduled tasks + startup apps |
+| `scripts\Tweaks.ps1 [-KeepOneDrive]` | Registry tweaks |
+| `scripts\Tasks.ps1 [-KeepOneDrive]` | Scheduled tasks + startup apps |
 | `scripts\Network.ps1` | Network adapters |
 | `scripts\CS2.ps1 [-DefenderExclusion]` | cs2.exe tuning; optional Defender exclusion |
 | `scripts\Apps.ps1 [-KeepOneDrive]` | App removal |
@@ -195,7 +196,7 @@ Restore checks every backup before using it: see [Security](#-security).
 
 Run any of them from an elevated `powershell -ExecutionPolicy Bypass -File ...`. Every step script also accepts `-Preview`, which works without admin rights.
 All the lists live in [`src/profile.psd1`](src/profile.psd1). Edit them to make it yours.
-Run the safety tests with `Invoke-Pester .\tests`. CI runs them on every push, together with PSScriptAnalyzer and a full preview run.
+Run the safety tests with `Invoke-Pester .\tests`. CI runs them on every push, together with PSScriptAnalyzer and a full preview run. It also applies Services, Tweaks, Tasks and CS2 on a throwaway Windows machine, restores them, and fails if anything differs.
 
 Each run also writes a log next to its backup: `C:\ProgramData\CS-FPS-OS\log-<time>.txt`.
 

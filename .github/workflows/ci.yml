@@ -39,3 +39,7 @@ jobs:
         run: |
           & ./scripts/All.ps1 -Preview
           if (Test-Path "$env:ProgramData\CS-FPS-OS") { throw 'Preview must not write a backup folder' }
+
+      - name: Apply and restore on this throwaway machine (Windows PowerShell 5.1)
+        shell: powershell
+        run: ./tests/RoundTrip.ps1
