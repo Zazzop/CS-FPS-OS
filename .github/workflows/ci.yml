@@ -38,7 +38,23 @@ jobs:
         shell: powershell
         run: |
           & ./scripts/All.ps1 -Preview
+          & ./scripts/All.ps1 -Extended -Preview
           if (Test-Path "$env:ProgramData\CS-FPS-OS") { throw 'Preview must not write a backup folder' }
+
+      - name: Audit and snapshot (read-only, Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+          foreach ($a in @('-Save', 'a', '-Windows', '3', '-Seconds', '1'), @('-Save', 'b', '-Windows', '3', '-Seconds', '1'), @('-Compare', 'a,b'), @()) {
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            & $ps -NoProfile -ExecutionPolicy Bypass -File ./scripts/Audit.ps1 @a
+            if ($LASTEXITCODE) { throw "Audit.ps1 $a failed" }
+            Write-Host "time: Audit.ps1 $a $([math]::Round($sw.Elapsed.TotalSeconds, 1)) s"
+          }
+          $s = (Get-Content "$env:LOCALAPPDATA\CS-FPS-OS\snapshots\a.json" -Raw | ConvertFrom-Json).Sessions[0]
+          foreach ($n in 'Processes', 'Threads', 'Svchost', 'RunningServices', 'RamUsedMB', 'CommitMB') { if (-not ($s.$n -gt 0)) { throw "$n is '$($s.$n)'" } }
+          foreach ($n in 'CpuBusyPct', 'DpcPct', 'ContextSwitchesPerSec', 'InterruptsPerSec') { if (@($s.Metrics.$n).Count -ne 3) { throw "$n has $(@($s.Metrics.$n).Count) of 3 values" } }
+          if (Test-Path "$env:ProgramData\CS-FPS-OS") { throw 'Audit must not write a backup folder' }
 
       - name: Apply and restore on this throwaway machine (Windows PowerShell 5.1)
         shell: powershell
