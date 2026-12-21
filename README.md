@@ -124,7 +124,7 @@ Not changed: TCP auto-tuning, Nagle/`TcpNoDelay` and receive buffers. CS2 traffi
 - **Game Mode on**, Game Bar and DVR off.
 - `SystemResponsiveness = 10`. This is the real minimum: anything lower is clamped to 20.
 - Mouse acceleration off on the desktop (CS2 itself uses raw input).
-- Windows Update keeps downloading and installing (FACEIT blocks unpatched PCs). It only stops restarting while you are signed in, and it never pushes drivers.
+- Windows Update keeps downloading and installing (FACEIT blocks unpatched PCs). It never pushes drivers, and it is asked not to restart while you are signed in. Microsoft says that this restart policy [does not always work as described](https://learn.microsoft.com/windows/deployment/update/waas-restart), so also set your active hours in Settings → Windows Update → Advanced options.
 - Delivery Optimization P2P is off.
 - **The power plan is not touched.** Keep yours, or the one your vendor ships.
 
@@ -206,7 +206,7 @@ CS-FPS-OS runs as administrator, so it is built to be safe to run and safe to un
 
 - **Hardened backups.** `C:\ProgramData\CS-FPS-OS` is locked to Administrators and SYSTEM. Restore checks each backup's owner. It applies only entries that CS-FPS-OS itself could have written. A planted backup cannot be used to change other settings.
 - **No antivirus blind spots by default.** Defender stays on with no exclusions. `-DefenderExclusion` excludes the CS2 folder. Steam libraries are user-writable, so that folder would be a place malware could hide from Defender. The gain is only faster loading.
-- **Patches keep flowing.** Windows Update is not paused or set to notify-only. It just stops restarting the PC while you play.
+- **Patches keep flowing.** Windows Update is not paused or set to notify-only. It is only asked not to restart while you are signed in.
 - **Kernel integrity untouched.** There is no `bcdedit`, no VBS/HVCI/Secure Boot/TPM change and no mitigation change. Tests and CI enforce it.
 - **Right account.** If the elevated account is not the signed-in gamer, you get a warning before per-user settings go to the wrong profile.
 

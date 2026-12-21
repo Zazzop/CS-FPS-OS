@@ -221,8 +221,8 @@
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'BackgroundModeEnabled'; Kind = 'DWord'; Value = 0 }
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'HubsSidebarEnabled'; Kind = 'DWord'; Value = 0 }
 
-        # --- Windows Update: downloads and installs as usual (FACEIT blocks unpatched PCs), but never restarts
-        #     while you are logged on and never pushes drivers ---
+        # --- Windows Update: downloads and installs as usual (FACEIT blocks unpatched PCs), but never pushes
+        #     drivers and is asked not to restart while you are logged on (Microsoft: not fully reliable) ---
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'; Name = 'NoAutoRebootWithLoggedOnUsers'; Kind = 'DWord'; Value = 1 }
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'; Name = 'ExcludeWUDriversInQualityUpdate'; Kind = 'DWord'; Value = 1 }
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'; Name = 'DODownloadMode'; Kind = 'DWord'; Value = 0 }

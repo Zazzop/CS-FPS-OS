@@ -126,7 +126,7 @@ Değiştirilmeyenler: TCP auto-tuning, Nagle/`TcpNoDelay` ve alım tamponları. 
 - **Oyun Modu açılır.** Game Bar ve DVR kapanır.
 - `SystemResponsiveness = 10` yapılır. Gerçek alt sınır budur, daha düşük değer zaten 20'ye yuvarlanır.
 - Masaüstünde fare ivmesi kapanır. CS2 zaten raw input kullanır.
-- Windows Update indirmeye ve kurmaya devam eder (FACEIT güncellenmemiş bilgisayarı engeller). Yalnızca oturum açıkken yeniden başlatmaz ve sürücü yüklemez.
+- Windows Update indirmeye ve kurmaya devam eder (FACEIT güncellenmemiş bilgisayarı engeller). Sürücü yüklemez ve oturum açıkken yeniden başlatmaması istenir. Microsoft bu ilkenin [her zaman anlatıldığı gibi çalışmadığını](https://learn.microsoft.com/windows/deployment/update/waas-restart) söylüyor. Bu yüzden Ayarlar → Windows Update → Gelişmiş seçenekler bölümünden etkin saatlerini de ayarla.
 - Delivery Optimization P2P kapanır.
 - **Güç planına dokunulmaz.** Kendi planını ya da üreticinin planını kullanmaya devam edersin.
 
@@ -208,7 +208,7 @@ CS-FPS-OS yönetici olarak çalışır. Bu yüzden hem çalıştırması hem ger
 
 - **Korumalı yedekler.** `C:\ProgramData\CS-FPS-OS` klasörüne yalnızca Administrators ve SYSTEM erişebilir. Restore her yedeğin sahibini denetler ve yalnızca CS-FPS-OS'un kendisinin yazabileceği girdileri uygular. Klasöre bırakılmış sahte bir yedekle başka ayarlar değiştirilemez.
 - **Varsayılan olarak antivirüs kör noktası yok.** Defender açık kalır ve istisna eklenmez. `-DefenderExclusion` CS2 klasörünü taramadan çıkarır. Ancak Steam kütüphanelerine kullanıcı yazabildiği için zararlı yazılım o klasörde Defender'dan saklanabilir. Kazancı yalnızca biraz daha hızlı yüklemedir.
-- **Güvenlik yamaları gelmeye devam eder.** Windows Update duraklatılmaz ve "yalnızca bildir" moduna alınmaz. Sadece sen oynarken bilgisayarı yeniden başlatmaz.
+- **Güvenlik yamaları gelmeye devam eder.** Windows Update duraklatılmaz ve "yalnızca bildir" moduna alınmaz. Yalnızca oturum açıkken yeniden başlatmaması istenir.
 - **Kernel bütünlüğüne dokunulmaz.** `bcdedit` kullanılmaz; VBS/HVCI/Secure Boot/TPM ve exploit korumaları değiştirilmez. Testler ve CI bunu zorunlu kılar.
 - **Doğru hesap.** Yönetici izni veren hesap oturum açmış oyuncu değilse uyarı alırsın. Aksi halde kullanıcıya özel ayarlar yanlış profile yazılırdı.
 
