@@ -16,6 +16,8 @@ Run `scripts\Restore.ps1 -Retired` (or **[R]** in the menu). It undoes only what
 
 ### Changed
 - The old values are on the disk before the first change of a step, and the file is replaced in one go. A crash no longer loses them.
+- A backup remembers whose per-user settings it holds. Restore from another account leaves those in the backup instead of writing them to the wrong profile.
+- OneDrive stays when another account is signed in. Nothing is started from a folder that a normal program can write to.
 - A failed or stopped step is counted and reported, and the next step still runs.
 - Restore keeps what it could not put back in the backup instead of filing the backup away. A damaged backup no longer stops the others. A network adapter that is not connected is waited for.
 - `cs2.exe`: your other compatibility flags and graphics settings are kept. `HIGHDPIAWARE` is no longer added.

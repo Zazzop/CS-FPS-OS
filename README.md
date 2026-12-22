@@ -70,7 +70,7 @@ Each menu entry runs one script from [`scripts/`](scripts). Every step makes its
 
 **Order:** Audit → **Preview ALL** → Apply ALL (or the steps you want) → **reboot** → Audit.
 
-Every script also takes `-Preview`. It runs the same detection and prints each change it would make, without writing anything.
+Every step script also takes `-Preview`. It runs the same detection and prints each change it would make, without writing anything.
 
 ## 🧩 Default and Extended
 
@@ -91,7 +91,7 @@ The policies that block consumer app installs (`CloudContent`) only act on Enter
 
 ### No longer changed
 
-Older versions (up to v1.1.0) also changed the settings below. This version leaves them alone, and Restore can still undo them. **If you used an older version**, run `scripts\Restore.ps1 -Retired` (**[R]** in the menu): it undoes only these and leaves the rest.
+Older versions (up to v1.1.0) also changed the settings below. This version leaves them alone, and Restore can still undo them. **If you used an older version**, run `scripts\Restore.ps1 -Retired` (**[R]** in the menu): it undoes only these and leaves the rest, which older versions applied without asking (most of Extended). To get today's Default set: full Restore, reboot, then apply again.
 
 | Setting | Why it was dropped |
 |---|---|
@@ -155,7 +155,7 @@ Not changed: TCP auto-tuning, Nagle/`TcpNoDelay`, send offload, flow control and
 - Defender stays on with no exclusions. `-DefenderExclusion` adds one for the CS2 folder: see [Security](#-security).
 - **Game Mode on**, Game Bar recording off. The Game Bar app itself stays by default.
 - Mouse acceleration off on the desktop (CS2 itself uses raw input).
-- Pressing Shift five times no longer opens the Sticky Keys window over the game. If you use Sticky, Filter or Toggle Keys, or changed their options, nothing is touched.
+- Pressing Shift five times no longer opens the Sticky Keys window over the game. If you use Sticky, Filter or Toggle Keys, or changed its options, that one is not touched.
 - Windows Update keeps downloading and installing (FACEIT blocks unpatched PCs), but pushes no drivers: update GPU, chipset and Wi-Fi drivers yourself. Active hours are set to 08:00-02:00, so Windows does not restart by itself in that time. If you chose active hours yourself, they stay. Settings may show "managed by your organization".
 - Delivery Optimization P2P is off.
 - **The power plan is not touched.** Keep yours, or the one your vendor ships.
@@ -212,9 +212,9 @@ Menu → **[9] Restore**. It undoes every run, newest first, and puts back each:
 - network adapter setting, binding and QoS policy
 - Defender exclusion (if you added one)
 - the Recall feature (if it was on)
-- everything older versions changed, even if this version no longer does
+- everything older versions changed, even if this version no longer does. One exception: the very first version switched hibernation off, and Restore only tells you the command to switch it on (`powercfg -h on`)
 
-Each run writes `C:\ProgramData\CS-FPS-OS\backup-<time>.json` **before** it changes anything, and creates a System Restore point (one per hour is enough, so a second step in the same hour makes none).
+Each run writes `C:\ProgramData\CS-FPS-OS\backup-<time>.json` **before** it changes anything, and creates a System Restore point (one per hour is enough, so a second step in the same hour makes none). For that moment only, a Windows limit of one restore point a day is lifted and put back.
 Finished backups move to `C:\ProgramData\CS-FPS-OS\restored\`. If something cannot be restored, for example because a USB network adapter is unplugged, that entry stays in its backup and Restore tells you. Run it again later.
 Restore checks every backup before using it: see [Security](#-security).
 

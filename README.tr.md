@@ -71,7 +71,7 @@ Her menü seçeneği [`scripts/`](scripts) klasöründeki bir betiği çalışt�
 
 **Sıra:** Audit → **Preview ALL** → Apply ALL (ya da istediğin adımlar) → **yeniden başlat** → Audit.
 
-Her betik `-Preview` seçeneğini de kabul eder. Aynı algılamayı çalıştırır ve yapacağı her değişikliği listeler, ama hiçbir şey yazmaz.
+Her adım betiği `-Preview` seçeneğini de kabul eder. Aynı algılamayı çalıştırır ve yapacağı her değişikliği listeler, ama hiçbir şey yazmaz.
 
 ## 🧩 Varsayılan ve Extended
 
@@ -92,7 +92,7 @@ Otomatik uygulama kurulumunu engelleyen ilkeler (`CloudContent`) yalnızca Enter
 
 ### Artık değiştirilmeyenler
 
-Eski sürümler (v1.1.0 dahil) aşağıdakileri de değiştiriyordu. Bu sürüm onlara dokunmaz, Restore ise hâlâ geri alabilir. **Eski bir sürüm kullandıysan** `scripts\Restore.ps1 -Retired` (menüde **[R]**) çalıştır: yalnızca bunları geri alır, gerisi kalır.
+Eski sürümler (v1.1.0 dahil) aşağıdakileri de değiştiriyordu. Bu sürüm onlara dokunmaz, Restore ise hâlâ geri alabilir. **Eski bir sürüm kullandıysan** `scripts\Restore.ps1 -Retired` (menüde **[R]**) çalıştır: yalnızca bunları geri alır. Eski sürümlerin sormadan uyguladığı diğer şeyler (Extended'ın çoğu) kalır. Bugünkü varsayılan sete geçmek için: tam Restore, yeniden başlatma, sonra yeniden uygulama.
 
 | Ayar | Neden çıkarıldı |
 |---|---|
@@ -156,7 +156,7 @@ Değiştirilmeyenler: TCP auto-tuning, Nagle/`TcpNoDelay`, send offload, akış 
 - Defender açık kalır ve istisna eklenmez. `-DefenderExclusion` ile CS2 klasörü için istisna eklenebilir; ayrıntı için [Güvenlik](#-güvenlik) bölümüne bak.
 - **Oyun Modu açılır**, Game Bar kaydı kapanır. Game Bar uygulaması varsayılan olarak kalır.
 - Masaüstünde fare ivmesi kapanır. CS2 zaten raw input kullanır.
-- Shift'e beş kez basınca oyunun üstüne Yapışkan Tuşlar penceresi açılmaz. Yapışkan, Filtre ya da Geçiş Tuşları'nı kullanıyorsan veya ayarlarını değiştirdiysen hiçbir şeye dokunulmaz.
+- Shift'e beş kez basınca oyunun üstüne Yapışkan Tuşlar penceresi açılmaz. Yapışkan, Filtre ya da Geçiş Tuşları'nı kullanıyorsan veya ayarını değiştirdiysen ona dokunulmaz.
 - Windows Update indirmeye ve kurmaya devam eder (FACEIT güncellenmemiş bilgisayarı engeller), ama sürücü yüklemez: ekran kartı, yonga seti ve Wi-Fi sürücülerini kendin güncelle. Etkin saatler 08:00-02:00 olarak ayarlanır, Windows bu sürede kendiliğinden yeniden başlamaz. Etkin saatleri kendin seçtiysen seçimin kalır. Ayarlar'da "kuruluşunuz tarafından yönetiliyor" yazısı görünebilir.
 - Delivery Optimization P2P kapanır.
 - **Güç planına dokunulmaz.** Kendi planını ya da üreticinin planını kullanmaya devam edersin.
@@ -215,9 +215,9 @@ Menü → **[9] Restore**. Tüm çalıştırmalar en yeniden başlayarak geri al
 - ağ adaptörü ayarları, bağlamalar ve QoS ilkesi
 - Defender istisnaları (eklediysen)
 - Recall özelliği (açıktıysa)
-- eski sürümlerin değiştirdiği her şey, bu sürüm artık değiştirmese bile
+- eski sürümlerin değiştirdiği her şey, bu sürüm artık değiştirmese bile. Tek istisna: ilk sürüm hazırda bekletmeyi kapatıyordu, Restore yalnızca açma komutunu gösterir (`powercfg -h on`)
 
-Her çalıştırma, **hiçbir şeyi değiştirmeden önce** `C:\ProgramData\CS-FPS-OS\backup-<zaman>.json` dosyasına yedek yazar ve bir Sistem Geri Yükleme noktası oluşturur (saatte bir tane yeter; aynı saatteki ikinci adım yenisini oluşturmaz).
+Her çalıştırma, **hiçbir şeyi değiştirmeden önce** `C:\ProgramData\CS-FPS-OS\backup-<zaman>.json` dosyasına yedek yazar ve bir Sistem Geri Yükleme noktası oluşturur (saatte bir tane yeter; aynı saatteki ikinci adım yenisini oluşturmaz). Yalnızca o an için Windows'un günde bir nokta sınırı kaldırılır ve hemen geri konur.
 Tamamlanan yedekler `C:\ProgramData\CS-FPS-OS\restored\` klasörüne taşınır. Bir şey geri alınamazsa (örneğin USB ağ adaptörü takılı değilse) o girdi yedekte kalır ve Restore bunu söyler. Daha sonra yeniden çalıştır.
 Restore her yedeği kullanmadan önce denetler; ayrıntı için [Güvenlik](#-güvenlik) bölümüne bak.
 

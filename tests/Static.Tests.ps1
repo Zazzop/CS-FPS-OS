@@ -193,6 +193,11 @@ Describe 'OneDrive' {
         Get-Names Tasks @{ Extended = $true } | Should -Be @('OneDrive Reporting Task-S-1', 'Proxy', 'OneDrive')
         Get-Names Tweaks @{ Extended = $true } | Should -Contain 'DisableFileSyncNGSC'
     }
+    It 'stays when another account is signed in: its folders cannot be checked' {
+        Mock -ModuleName CSFPSOS Get-CsUserMismatch { 'PC\player' }
+        Get-Names Tasks @{ Extended = $true } | Should -Be @('Proxy')
+    }
+
     It 'stays with -Extended -KeepOneDrive, and when Desktop or Documents are inside it' {
         Get-Names Tasks @{ Extended = $true; KeepOneDrive = $true } | Should -Be @('Proxy')
         Get-Names Tweaks @{ Extended = $true; KeepOneDrive = $true } | Should -Not -Contain 'DisableFileSyncNGSC'
@@ -423,6 +428,13 @@ Describe 'Detection and settings of your own' {
             Get-CsAppTargets (Get-CsProfile) @{ Extended = $true } | Should -Contain 'Microsoft.XboxGamingOverlay'
             Get-CsAppTargets (Get-CsProfile) @{} | Should -Not -Contain 'Microsoft.XboxGamingOverlay'
             $script:HwCache = @{}
+        }
+    }
+    It 'keeps Wi-Fi when the adapters cannot be read' {
+        InModuleScope CSFPSOS {
+            $script:HwCache = @{ Laptop = $false }
+            Mock Get-NetAdapter { throw 'WMI is broken' }
+            Test-CsHardware 'Wifi' | Should -BeTrue
         }
     }
     It 'keeps a group when its check cannot run' {

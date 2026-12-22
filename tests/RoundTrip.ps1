@@ -223,6 +223,20 @@ Assert ((Get-Value 'HKLM:\SYSTEM\CurrentControlSet\Services\WinDefend' 'Start') 
 Assert ((Test-Path $file) -and (Test-Path $damaged)) 'both files stay in place'
 Remove-Item $file, $damaged
 
+Write-Host "`n######## 7. A backup made by another account" -ForegroundColor Cyan
+Set-Value $telemetry 'AllowTelemetry' 'DWord' 0
+$mouse = 'HKCU:\Control Panel\Mouse'
+$other = [ordered]@{
+    Version = 3; Created = '2026-12-14T10:00:00'; User = 'S-1-5-21-1-2-3-1001'; Services = @()
+    Registry = @($mixed.Registry) + @(@{ Path = $mouse; Name = 'MouseSpeed'; Existed = $true; Kind = 'String'; Value = '77' })
+}
+$file = Save-OldBackup '20261214-100000' $other
+$r = Invoke-AsUser { Invoke-CsRestore }
+Assert-Same $before (Get-Snapshot) 'the machine setting is back, and this account keeps its own mouse setting'
+$rest = Get-Content $file -Raw | ConvertFrom-Json
+Assert ($r.Left -eq 1 -and @($rest.Registry).Count -eq 1 -and $rest.User -eq $other.User) 'the setting of the other account waits in the backup'
+Remove-Item $file
+
 # Leave the runner as it was.
 Remove-Item (Join-Path $startup 'CsFpsOsTest.lnk')
 Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' 'CsFpsOsTest'

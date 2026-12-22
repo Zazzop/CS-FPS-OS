@@ -169,6 +169,7 @@ function New-CsState([string[]]$Steps) {
         Version     = 3
         Created     = (Get-Date).ToString('s')
         Computer    = $env:COMPUTERNAME
+        User        = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value   # whose HKCU values these are
         Steps       = $Steps
         Registry    = New-Object System.Collections.ArrayList
         Services    = New-Object System.Collections.ArrayList
@@ -231,7 +232,7 @@ function Get-CsCs2Exe {
 }
 
 function Get-CsPhysicalAdapters {
-    @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -ne 'Disabled' })
+    @(Get-NetAdapter -Physical -ErrorAction Stop | Where-Object { $_.Status -ne 'Disabled' })
 }
 
 function Test-CsWireless($Adapter) {
@@ -307,7 +308,8 @@ function Test-CsOneDriveBackup {
     $false
 }
 
-function Test-CsKeepOneDrive($O) { -not (Test-CsOption $O 'Extended') -or (Test-CsOption $O 'KeepOneDrive') -or (Test-CsOneDriveBackup) }
+# When another account is signed in, its folders cannot be checked from here, so OneDrive stays.
+function Test-CsKeepOneDrive($O) { -not (Test-CsOption $O 'Extended') -or (Test-CsOption $O 'KeepOneDrive') -or (Test-CsOneDriveBackup) -or [bool](Get-CsUserMismatch) }
 
 # ---------------------------------------------------------------- changes: what a step wants to do
 # List   the backup list the old value belongs to
@@ -658,13 +660,18 @@ function Uninstall-CsOneDrive {
     $running = @(Get-Process OneDrive -ErrorAction SilentlyContinue)
     if (-not $exe -and -not $running.Count) { Write-Skip 'not installed'; return }
     if ($script:Preview) { Write-Ok 'uninstall OneDrive'; return }
-    if ($exe -and $running.Count) {
-        Start-CsAndWait $exe '/shutdown'   # finishes what it is writing, unlike killing it
+    # /shutdown finishes what it is writing, unlike killing it. Never start the copy in LOCALAPPDATA:
+    # every program of the user can replace that file, and this process has administrator rights.
+    $machineWide = "$env:ProgramFiles\Microsoft OneDrive\OneDrive.exe"
+    if ($running.Count -and (Test-Path -LiteralPath $machineWide)) {
+        Start-CsAndWait $machineWide '/shutdown'
         Start-Sleep -Seconds 3
     }
     Get-Process OneDrive -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-    $winget = Get-Command winget.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($winget) { Start-CsAndWait $winget.Source 'uninstall --id Microsoft.OneDrive -e --silent --disable-interactivity --accept-source-agreements' }
+    # From the installed package, not from PATH: that leads to a folder the user can write to.
+    $package = Get-AppxPackage Microsoft.DesktopAppInstaller -ErrorAction SilentlyContinue | Select-Object -Last 1
+    $winget = if ($package) { Join-Path $package.InstallLocation 'winget.exe' }
+    if ($winget -and (Test-Path -LiteralPath $winget)) { Start-CsAndWait $winget 'uninstall --id Microsoft.OneDrive -e --silent --disable-interactivity --accept-source-agreements' }
     $setup = @("$env:SystemRoot\System32\OneDriveSetup.exe", "$env:SystemRoot\SysWOW64\OneDriveSetup.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
     if ($setup) { Start-CsAndWait $setup '/uninstall' }
     if ($exe -and (Test-Path $exe)) { throw 'OneDrive is still installed: remove it in Settings > Apps' }
@@ -889,6 +896,11 @@ function Get-CsEntryAdapter($Entry) {
     $script:HwCache['_Adapters'] | Where-Object { if ($guid) { "$($_.InterfaceGuid)" -eq $guid } else { $_.Name -eq $Entry.Adapter } } | Select-Object -First 1
 }
 
+# Nothing when it does not exist. Any other error is passed on, so that it is not mistaken for "gone".
+function Get-CsIfExists([scriptblock]$Get) {
+    try { & $Get } catch { if ($_.CategoryInfo.Category -ne 'ObjectNotFound') { throw } }
+}
+
 # Puts one entry back. Returns Done, Gone (it no longer exists on this PC, nothing to restore) or
 # Waiting (its adapter is not connected, or Defender is not answering). Throws when it could not be done.
 function Restore-CsEntry([string]$List, $Entry) {
@@ -915,7 +927,7 @@ function Restore-CsEntry([string]$List, $Entry) {
             }
         }
         'Tasks' {
-            $task = Get-ScheduledTask -TaskPath $Entry.Path -TaskName $Entry.Name -ErrorAction SilentlyContinue
+            $task = Get-CsIfExists { Get-ScheduledTask -TaskPath $Entry.Path -TaskName $Entry.Name -ErrorAction Stop }
             if (-not $task) { return 'Gone' }
             if ($task.State -eq 'Disabled') { Enable-ScheduledTask -TaskPath $Entry.Path -TaskName $Entry.Name -ErrorAction Stop | Out-Null }
         }
@@ -925,7 +937,7 @@ function Restore-CsEntry([string]$List, $Entry) {
             else { Remove-MpPreference -ExclusionProcess $Entry.Value -ErrorAction Stop }
         }
         'NicProps' {
-            $prop = Get-NetAdapterAdvancedProperty -Name $adapter.Name -RegistryKeyword $Entry.Keyword -ErrorAction SilentlyContinue | Select-Object -First 1
+            $prop = Get-CsIfExists { Get-NetAdapterAdvancedProperty -Name $adapter.Name -RegistryKeyword $Entry.Keyword -ErrorAction Stop } | Select-Object -First 1
             if (-not $prop) { return 'Gone' }   # another driver, without this setting
             if ("$(@($prop.RegistryValue)[0])" -ne "$($Entry.Value)") {
                 Set-NetAdapterAdvancedProperty -Name $adapter.Name -RegistryKeyword $Entry.Keyword -RegistryValue "$($Entry.Value)" -NoRestart -ErrorAction Stop
@@ -955,15 +967,22 @@ function Restore-CsBackup([string]$File, $Backup, $Allow, $P, $Only) {
     Write-Step "Restoring $(Split-Path $File -Leaf) ($(if ($Backup.PSObject.Properties['Created']) { $Backup.Created }))"
     $left = New-Object System.Collections.ArrayList
     $done = New-Object System.Collections.ArrayList
+    # HKCU here is the account that runs this. The values of another account would end up in the wrong profile.
+    $user = if ($Backup.PSObject.Properties['User']) { "$($Backup.User)" } else { '' }
+    $foreign = $user -and $user -ne [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $foreignCount = 0
     foreach ($list in $script:BackupLists) {
         # Reverse order, so a value set twice ends at its first (original) state.
         $entries = @(Get-CsBackupEntries $Backup $list); [array]::Reverse($entries)
         $n = 0; $gone = 0
         foreach ($e in $entries) {
             $text = Get-CsEntryText $list $e
-            $item = [pscustomobject]@{ List = $list; Entry = $e; Text = $text; Why = '' }
+            $item = [pscustomobject]@{ List = $list; Entry = $e; Text = $text; Key = $text; Why = '' }
+            # Two adapters can have had the same name at different times.
+            if ($list -like 'Nic*' -and $e.PSObject.Properties['Guid']) { $item.Key = "$text $($e.Guid)" }
             if ($Only -and -not (Test-CsRestoreEntry $list $e $Only $P)) { $item.Why = 'Kept' }
             elseif (-not (Test-CsRestoreEntry $list $e $Allow $P)) { $item.Why = 'Rejected'; Write-Bad "rejected (not a CS-FPS-OS setting): $text" }
+            elseif ($foreign -and $list -eq 'Registry' -and $e.Path -like 'HKCU:*') { $item.Why = 'OtherUser'; $foreignCount++ }
             else {
                 try {
                     $how = Restore-CsEntry $list $e
@@ -974,16 +993,21 @@ function Restore-CsBackup([string]$File, $Backup, $Allow, $P, $Only) {
             }
             if ($item.Why) { [void]$left.Add($item); continue }
             # The original value of this setting is back, so a later change to it that failed above no longer matters.
-            foreach ($x in @($left | Where-Object { $_.List -eq $list -and $_.Text -eq $text })) { $left.Remove($x) }
-            [void]$done.Add("$list|$text")
+            foreach ($x in @($left | Where-Object { $_.List -eq $list -and $_.Key -eq $item.Key })) { $left.Remove($x) }
+            [void]$done.Add("$list|$($item.Key)")
         }
         if ($n -or $gone) { Write-Ok "${list}: $n restored$(if ($gone) { ", $gone no longer exist on this PC" })" }
+    }
+    if ($foreignCount) {
+        $name = try { (New-Object Security.Principal.SecurityIdentifier $user).Translate([Security.Principal.NTAccount]).Value } catch { $user }
+        Write-Bad "$foreignCount per-user settings belong to $name and stay in the backup. Run Restore from that account to undo them."
     }
     if (-not $Only) {
         $apps = @(Get-CsBackupEntries $Backup 'AppxRemoved')
         if ($apps.Count) { Write-Bad ('Removed apps are not restored. Reinstall the ones you want from Microsoft Store: ' + ($apps -join ', ')) }
         # The very first version also switched the power plan and hibernation. Nothing here touches those any more.
         if ($Backup.PSObject.Properties['PowerPlan'] -and $Backup.PowerPlan) { Write-Bad "This old backup is from a version that also changed the power plan. Your plan was $($Backup.PowerPlan): pick it again in the Windows power settings." }
+        if ($Backup.PSObject.Properties['Hibernate'] -and $Backup.Hibernate) { Write-Bad 'It also switched hibernation off. To switch it on again, run: powercfg -h on' }
     }
     [pscustomobject]@{ File = $File; Backup = $Backup; Left = $left; Done = $done }
 }
@@ -1026,6 +1050,8 @@ function Invoke-CsRestore {
     # @() must wrap the whole "if": it unrolls a single file, and .Count on that throws in strict mode.
     $files = @(if ($BackupFile) { Get-Item -LiteralPath $BackupFile } else { Get-CsBackupFiles })
     if (-not $files.Count) { Write-Skip "Nothing to restore (no backups in $script:BackupDir)"; return $result }
+    $other = Get-CsUserMismatch
+    if ($other) { Write-Bad "Signed-in user is $other, but this runs as $([Environment]::UserDomainName)\$([Environment]::UserName). Per-user settings from backups of version 1.1.0 and older go to the account that runs this." }
     $p = Get-CsProfile
     $allow = Get-CsRestoreAllowList $p
     $only = if ($Retired) { Get-CsRetiredAllowList $p } else { $null }
@@ -1044,7 +1070,7 @@ function Invoke-CsRestore {
     for ($i = 0; $i -lt $runs.Count; $i++) {
         # What an older backup has put back after this one failed is at its original value: nothing left to do.
         $later = @(for ($k = $i + 1; $k -lt $runs.Count; $k++) { $runs[$k].Done })
-        $left = @($runs[$i].Left | Where-Object { $_.Why -eq 'Kept' -or $later -notcontains "$($_.List)|$($_.Text)" })
+        $left = @($runs[$i].Left | Where-Object { $_.Why -eq 'Kept' -or $later -notcontains "$($_.List)|$($_.Key)" })
         try { Complete-CsBackup $runs[$i] $left } catch { $result.Skipped++; Write-Bad "$(Split-Path $runs[$i].File -Leaf) could not be updated: $(Get-CsErrorText $_)"; continue }
         $open = @($left | Where-Object { $_.Why -ne 'Kept' })
         if ($open.Count) {
