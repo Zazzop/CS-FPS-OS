@@ -1007,7 +1007,7 @@ function Restore-CsBackup([string]$File, $Backup, $Allow, $P, $Only) {
         if ($apps.Count) { Write-Bad ('Removed apps are not restored. Reinstall the ones you want from Microsoft Store: ' + ($apps -join ', ')) }
         # The very first version also switched the power plan and hibernation. Nothing here touches those any more.
         if ($Backup.PSObject.Properties['PowerPlan'] -and $Backup.PowerPlan) { Write-Bad "This old backup is from a version that also changed the power plan. Your plan was $($Backup.PowerPlan): pick it again in the Windows power settings." }
-        if ($Backup.PSObject.Properties['Hibernate'] -and $Backup.Hibernate) { Write-Bad 'It also switched hibernation off. To switch it on again, run: powercfg -h on' }
+        if ($Backup.PSObject.Properties['Hibernate'] -and $Backup.Hibernate) { Write-Bad 'It also switched hibernation off, and Restore does not switch it on again: the README has the command, under Restore.' }
     }
     [pscustomobject]@{ File = $File; Backup = $Backup; Left = $left; Done = $done }
 }

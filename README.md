@@ -212,7 +212,7 @@ Menu → **[9] Restore**. It undoes every run, newest first, and puts back each:
 - network adapter setting, binding and QoS policy
 - Defender exclusion (if you added one)
 - the Recall feature (if it was on)
-- everything older versions changed, even if this version no longer does. One exception: the very first version switched hibernation off, and Restore only tells you the command to switch it on (`powercfg -h on`)
+- everything older versions changed, even if this version no longer does. One exception: the very first version switched hibernation off, and Restore only tells you so. Switch it on with `powercfg -h on`
 
 Each run writes `C:\ProgramData\CS-FPS-OS\backup-<time>.json` **before** it changes anything, and creates a System Restore point (one per hour is enough, so a second step in the same hour makes none). For that moment only, a Windows limit of one restore point a day is lifted and put back.
 Finished backups move to `C:\ProgramData\CS-FPS-OS\restored\`. If something cannot be restored, for example because a USB network adapter is unplugged, that entry stays in its backup and Restore tells you. Run it again later.

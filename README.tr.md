@@ -215,7 +215,7 @@ Menü → **[9] Restore**. Tüm çalıştırmalar en yeniden başlayarak geri al
 - ağ adaptörü ayarları, bağlamalar ve QoS ilkesi
 - Defender istisnaları (eklediysen)
 - Recall özelliği (açıktıysa)
-- eski sürümlerin değiştirdiği her şey, bu sürüm artık değiştirmese bile. Tek istisna: ilk sürüm hazırda bekletmeyi kapatıyordu, Restore yalnızca açma komutunu gösterir (`powercfg -h on`)
+- eski sürümlerin değiştirdiği her şey, bu sürüm artık değiştirmese bile. Tek istisna: ilk sürüm hazırda bekletmeyi kapatıyordu, Restore yalnızca bunu söyler. Açmak için: `powercfg -h on`
 
 Her çalıştırma, **hiçbir şeyi değiştirmeden önce** `C:\ProgramData\CS-FPS-OS\backup-<zaman>.json` dosyasına yedek yazar ve bir Sistem Geri Yükleme noktası oluşturur (saatte bir tane yeter; aynı saatteki ikinci adım yenisini oluşturmaz). Yalnızca o an için Windows'un günde bir nokta sınırı kaldırılır ve hemen geri konur.
 Tamamlanan yedekler `C:\ProgramData\CS-FPS-OS\restored\` klasörüne taşınır. Bir şey geri alınamazsa (örneğin USB ağ adaptörü takılı değilse) o girdi yedekte kalır ve Restore bunu söyler. Daha sonra yeniden çalıştır.
