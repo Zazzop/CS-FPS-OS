@@ -12,12 +12,12 @@ BeforeAll {
 
 Describe 'Audit data' {
     It 'has every section' {
-        foreach ($n in 'Tool', 'ToolVersion', 'SchemaVersion', 'Created', 'Elevated', 'OtherUser', 'System', 'Hardware', 'Gpus', 'Displays', 'Network', 'Settings', 'Faceit', 'Verdict') {
+        foreach ($n in 'Tool', 'ToolVersion', 'SchemaVersion', 'Created', 'Elevated', 'OtherUser', 'System', 'Hardware', 'Gpus', 'Displays', 'Startup', 'Network', 'Settings', 'Faceit', 'Verdict') {
             $data.PSObject.Properties.Name | Should -Contain $n
         }
         $data.System.Processes | Should -BeGreaterThan 0
         $data.System.TopProcesses.Count | Should -BeGreaterThan 0
-        @($data.Hardware.PSObject.Properties).Count | Should -Be 8
+        @($data.Hardware.PSObject.Properties).Count | Should -Be 10
         $data.Faceit.Count | Should -BeGreaterThan 3
     }
     It 'uses only the four known states' {
@@ -48,11 +48,17 @@ Describe 'Audit data' {
 Describe 'Checks' {
     It 'Windows support: build <Build> <Edition> on <Today> is <Expected>' -ForEach @(
         @{ Build = 26100; Edition = 'Professional'; Today = '2026-10-13'; Expected = 'ok' }
-        @{ Build = 26100; Edition = 'Professional'; Today = '2026-10-14'; Expected = 'warn' }
-        @{ Build = 26100; Edition = 'Core'; Today = '2026-12-24'; Expected = 'warn' }
+        @{ Build = 26100; Edition = 'Professional'; Today = '2026-10-14'; Expected = 'fail' }
+        @{ Build = 26100; Edition = 'CoreSingleLanguage'; Today = '2026-12-24'; Expected = 'fail' }
         @{ Build = 26100; Edition = 'Enterprise'; Today = '2026-12-24'; Expected = 'ok' }
-        @{ Build = 26100; Edition = 'EnterpriseS'; Today = '2026-12-24'; Expected = 'skip' }
+        @{ Build = 26100; Edition = 'IoTEnterpriseS'; Today = '2026-12-24'; Expected = 'ok' }
         @{ Build = 26100; Edition = 'ServerDatacenter'; Today = '2026-12-24'; Expected = 'skip' }
+        @{ Build = 19044; Edition = 'Professional'; Today = '2026-12-24'; Expected = 'fail' }
+        @{ Build = 19045; Edition = 'Core'; Today = '2026-12-24'; Expected = 'warn' }
+        @{ Build = 22631; Edition = 'Core'; Today = '2026-12-24'; Expected = 'fail' }
+        @{ Build = 26200; Edition = 'Core'; Today = '2026-12-24'; Expected = 'ok' }
+        @{ Build = 26300; Edition = 'Professional'; Today = '2026-12-24'; Expected = 'ok' }
+        @{ Build = 28000; Edition = 'Core'; Today = '2026-12-24'; Expected = 'ok' }
         @{ Build = 99999; Edition = 'Core'; Today = '2026-12-24'; Expected = 'skip' }
     ) {
         InModuleScope CSFPSOS -Parameters $_ {
@@ -97,6 +103,7 @@ Describe 'Exports' {
         $d.Gpus = @([pscustomobject]@{ Name = $evil; Vendor = $evil; DriverVersion = $evil; DriverDate = $evil })
         $d.Network = @([pscustomobject]@{ Name = $evil; Description = $evil; Status = $evil; LinkSpeed = $evil; Settings = @([pscustomobject]@{ Keyword = $evil; Name = $evil; Value = $evil }) })
         $d.Faceit = @([pscustomobject]@{ Check = $evil; Status = $evil; Detail = $evil })
+        $d.Startup = [pscustomobject]@{ Apps = @($evil); StoreApps = @($evil) }
         $d.Created = $evil; $d.ToolVersion = $evil; $d.Verdict = $evil
         $html = [IO.File]::ReadAllText((Export-CsAuditHtml $d (Join-Path $TestDrive 'evil.html')))
         $html | Should -Match '^<!DOCTYPE html>'
@@ -117,12 +124,24 @@ Describe 'Exports' {
     }
     It 'saves both files where asked' {
         Mock Get-CsAuditData { $data } -ModuleName CSFPSOS
+        Mock Show-CsAuditPrivate { } -ModuleName CSFPSOS
         Get-CsAudit -Html -Json -OutputFolder (Join-Path $TestDrive 'out') 6>$null
         @(Get-ChildItem (Join-Path $TestDrive 'out') -Filter 'CS-FPS-OS-audit-*').Extension | Sort-Object | Should -Be '.html', '.json'
     }
     It 'refuses the backup folder' {
         { Get-CsAudit -Html -OutputFolder "$env:ProgramData\CS-FPS-OS" } | Should -Throw '*backups only*'
         { Export-CsAuditJson $data "$env:ProgramData\x\..\cs-fps-os\sub\a.json" } | Should -Throw '*backups only*'
+    }
+}
+
+Describe 'Audit.ps1' {
+    BeforeAll { $audit = Join-Path $root 'scripts\Audit.ps1' }
+    It 'tells report files from snapshot names' {
+        $f = @{ Before = Join-Path $fixtures 'audit-before.json'; After = Join-Path $fixtures 'audit-after.json' }
+        Get-Output { & $audit -Compare $f.Before -With $f.After } | Should -Match 'Processes\s+150\s+60\s+-90'
+        { & $audit -Compare 'csfpsos-none-a,csfpsos-none-b' } | Should -Throw "*No snapshot 'csfpsos-none-a'*"
+        { & $audit -Compare 'before' } | Should -Throw '*two names*'
+        { & $audit -Compare $f.Before, $f.After } | Should -Throw '*-With*'
     }
 }
 
@@ -152,10 +171,12 @@ Describe 'Read-only' {
         $ast = [Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null)
         $names = $ast.FindAll({ $args[0] -is [Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() } | Where-Object { $_ } | Sort-Object -Unique
         $own = $ast.FindAll({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] }, $true).Name
-        $names | Where-Object { $own -notcontains $_ } | Where-Object { $_ -match '^(Set|New|Remove|Disable|Enable|Clear|Stop|Start|Restart|Add|Out|Move|Copy|Rename|Invoke|Register|Unregister|Install|Uninstall|Save|Initialize)-' -and $_ -notin 'New-Object', 'Add-Type' } | Should -BeNullOrEmpty
+        $names | Where-Object { $own -notcontains $_ } | Where-Object { $_ -match '^(Set|New|Remove|Disable|Enable|Clear|Stop|Start|Restart|Add|Out|Move|Copy|Rename|Invoke|Register|Unregister|Install|Uninstall|Save|Initialize)-' -and $_ -notin 'New-Object', 'Add-Type', 'Invoke-CsNative' } | Should -BeNullOrEmpty
         # The report file is written in one place only.
         ([regex]::Matches($ast.Extent.Text, '\[IO\.(File|Directory)\]::(Write|Append|Create|Delete|Move|Copy)\w*')).Count | Should -Be 2
-        ([regex]::Matches($ast.Extent.Text, 'bcdedit\s+/(\w+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique) | Should -Be 'enum'
+        # The one program it starts is bcdedit, and only to read.
+        ([regex]::Matches($ast.Extent.Text, "Invoke-CsNative '(\w+)'") | ForEach-Object { $_.Groups[1].Value }) | Should -Be 'bcdedit'
+        ([regex]::Matches($ast.Extent.Text, 'bcdedit\W*/(\w+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique) | Should -Be 'enum'
     }
     It 'leaves the backup folder as it was' {
         # $backupBefore was taken before BeforeAll collected the real report.

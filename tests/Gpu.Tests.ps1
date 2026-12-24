@@ -66,19 +66,21 @@ Describe 'GPU step' {
                 $state = [pscustomobject]@{ HagsSupported = $Supported; HagsEnabled = $Enabled; HwSchMode = $null; OverlayTestMode = $null; MpoDisabled = $false }
                 Mock Get-CsGpus { if ($GpuCount) { $gpu } }.GetNewClosure()
                 Mock Get-CsGpuState { $state }.GetNewClosure()
-                Mock Set-CsRegValue { $true }
+                Mock Get-CsRegState { @{ Existed = $false; Kind = $null; Value = $null } }
                 Mock Write-Host { }
-                Step-Gpu $null (Get-CsProfile) $Options
+                Step-Gpu (Get-CsProfile) $Options
             }
         }
     }
     It 'changes nothing without an opt-in switch' {
-        Invoke-TestGpuStep @{} $true $false
-        Should -Invoke Set-CsRegValue -ModuleName CSFPSOS -Times 0 -Exactly
+        Invoke-TestGpuStep @{} $true $false | Should -BeNullOrEmpty
     }
     It 'turns GPU scheduling on when asked and supported' {
-        Invoke-TestGpuStep @{ Hags = $true } $true $false
-        Should -Invoke Set-CsRegValue -ModuleName CSFPSOS -Times 1 -Exactly -ParameterFilter { $Name -eq 'HwSchMode' -and $Value -eq 2 }
+        $c = @(Invoke-TestGpuStep @{ Hags = $true } $true $false)
+        $c.Count | Should -Be 1
+        $c[0].Entry.Name | Should -Be 'HwSchMode'
+        $c[0].New.Value | Should -Be 2
+        $c[0].Text | Should -Match 'needs a reboot'
     }
     It 'changes nothing when <Case>' -ForEach @(
         @{ Case = 'the GPU does not support it'; Supported = $false; Enabled = $false; Count = 1 }
@@ -86,21 +88,7 @@ Describe 'GPU step' {
         @{ Case = 'it is already on'; Supported = $true; Enabled = $true; Count = 1 }
         @{ Case = 'there is no GPU'; Supported = $true; Enabled = $false; Count = 0 }
     ) {
-        Invoke-TestGpuStep @{ Hags = $true } $Supported $Enabled $Count
-        Should -Invoke Set-CsRegValue -ModuleName CSFPSOS -Times 0 -Exactly
-    }
-    It 'writes nothing in preview' {
-        InModuleScope CSFPSOS {
-            Mock Get-CsGpus { [pscustomobject]@{ Name = 'GPU'; Vendor = 'AMD'; DriverVersion = '1'; DriverDate = $null; IsDiscrete = $true } }
-            Mock Get-CsGpuState { [pscustomobject]@{ HagsSupported = $true; HagsEnabled = $false; HwSchMode = $null; OverlayTestMode = $null; MpoDisabled = $false } }
-            Mock Test-Path { $false } -ParameterFilter { "$Path" -match 'GraphicsDrivers' }
-            Mock New-Item { }; Mock New-ItemProperty { }; Mock Write-Host { }
-            $script:Preview = $true
-            try { Step-Gpu $null (Get-CsProfile) @{ Hags = $true } } finally { $script:Preview = $false }
-            Should -Invoke New-Item -Times 0 -Exactly
-            Should -Invoke New-ItemProperty -Times 0 -Exactly
-            Should -Invoke Write-Host -Times 1 -ParameterFilter { "$Object" -match 'would: .*needs a reboot' }
-        }
+        Invoke-TestGpuStep @{ Hags = $true } $Supported $Enabled $Count | Should -BeNullOrEmpty
     }
 }
 

@@ -19,9 +19,12 @@ function Get-BackupListing {
 
 $before = Get-BackupListing
 $failed = @()
-foreach ($s in Get-ChildItem (Join-Path $root 'scripts') -Filter *.ps1 | Where-Object { $_.BaseName -ne 'Restore' }) {
-    $argList = "-NoProfile -ExecutionPolicy Bypass -File `"$($s.FullName)`""
-    if ($s.BaseName -ne 'Audit') { $argList += ' -Preview' }
+$runs = @(foreach ($s in Get-ChildItem (Join-Path $root 'scripts') -Filter *.ps1 | Where-Object { $_.BaseName -ne 'Restore' }) {
+        @{ Name = $s.Name; Path = $s.FullName; Arguments = $(if ($s.BaseName -ne 'Audit') { ' -Preview' } else { '' }) }
+    })
+$runs += @{ Name = 'All.ps1 -Extended -Hags'; Path = Join-Path $root 'scripts\All.ps1'; Arguments = ' -Extended -Hags -Preview' }
+foreach ($s in $runs) {
+    $argList = "-NoProfile -ExecutionPolicy Bypass -File `"$($s.Path)`"$($s.Arguments)"
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $p = Start-Process $ps -ArgumentList $argList -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
     $errText = "$(Get-Content $err -Raw)".Trim()

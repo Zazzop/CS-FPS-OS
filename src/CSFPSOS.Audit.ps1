@@ -97,55 +97,90 @@ namespace CsFpsOs {
     }
 }
 
-# End-of-updates dates come from the profile (Microsoft lifecycle pages). LTSC and Server editions follow other dates.
+# Startup tasks of Store apps. Only listed: Microsoft does not document this key, so CS-FPS-OS does not write to it.
+# State 2 is "enabled" (StartupTaskState).
+function Get-CsStoreStartup {
+    $root = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData'
+    if (-not (Test-Path -LiteralPath $root)) { return }
+    foreach ($app in @(Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
+        foreach ($task in @(Get-ChildItem -LiteralPath $app.PSPath -ErrorAction SilentlyContinue)) {
+            if ($task.GetValue('State', $null) -is [int] -and $task.GetValue('State') -eq 2) { "$($app.PSChildName -replace '_[^_]+$', '') ($($task.PSChildName))" }
+        }
+    }
+}
+
+# What this Windows version means for security updates and FACEIT, which refuses PCs without recent updates.
+#   https://support.faceit.com/hc/en-us/articles/23117181142556
+# Windows 11 end dates come from the profile (Microsoft lifecycle pages).
 function Get-CsWindowsSupport($P, [int]$Build, [string]$Edition, [datetime]$Today = (Get-Date)) {
     $name = 'Windows support'
+    if ($Build -lt 19045) { return New-CsCheck $name 'fail' 'too old: FACEIT needs Windows 10 22H2 with ESU, or a supported Windows 11' }
+    if ($Build -lt 22000) { return New-CsCheck $name 'warn' 'Windows 10 22H2: FACEIT accepts it only with Extended Security Updates (ESU) turned on, and requires Windows 11 from October 2027' }
     $row = $P.WindowsSupport | Where-Object { $_.Build -eq $Build } | Select-Object -First 1
+    if ($row -and (Test-CsMatch $Edition '^(IoT)?EnterpriseS')) { return New-CsCheck $name 'ok' "$($row.Version) LTSC gets security updates longer than other editions" }
     $column = if (Test-CsMatch $Edition '^(Core|Professional)') { 'HomePro' }
-              elseif ((Test-CsMatch $Edition '^(IoT)?(Enterprise|Education)') -and -not (Test-CsMatch $Edition '^(IoT)?EnterpriseS')) { 'Enterprise' }
+              elseif (Test-CsMatch $Edition '^(IoT)?(Enterprise|Education)') { 'Enterprise' }
               else { $null }
     if (-not $row -or -not $column) { return New-CsCheck $name 'skip' "no end date known for build $Build ($Edition)" }
     $end = [datetime]::ParseExact($row[$column], 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
-    if ($Today.Date -gt $end) { New-CsCheck $name 'warn' "$($row.Version) stopped getting security updates on $($row[$column]): update Windows, FACEIT blocks unpatched PCs" }
+    if ($Today.Date -gt $end) { New-CsCheck $name 'fail' "$($row.Version) stopped getting security updates on $($row[$column]): update Windows, FACEIT refuses PCs without recent updates" }
     else { New-CsCheck $name 'ok' "$($row.Version) gets security updates until $($row[$column])" }
+}
+
+# True when a boot option is present in "bcdedit /enum" and its value is not a "no". The option names are never
+# translated, the values are (No, Hayir, Nein, Nyet...).
+function Test-CsBootFlag([string]$BcdText, [string]$Flag) {
+    $m = [regex]::Match($BcdText, "(?im)^$Flag\s+(\S+)")
+    # Latin N..., Hay(ir), Off, Ei, and "no" in Cyrillic, Greek, Japanese, Chinese, Korean and Arabic.
+    $m.Success -and -not (Test-CsMatch $m.Groups[1].Value '^(N|Hay|Off|Ei|\u041D|\u038C|\u039F|\u3044|\u5426|\uC544|\u0644)')
+}
+
+# Secure Boot, TPM and boot settings. Needs administrator rights.
+function Get-CsBootChecks {
+    try { if (Confirm-SecureBootUEFI -ErrorAction Stop) { New-CsCheck 'Secure Boot' 'ok' 'on' } else { New-CsCheck 'Secure Boot' 'fail' 'off' } }
+    catch { New-CsCheck 'Secure Boot' 'fail' 'unsupported (Legacy/CSM boot?)' }
+    # https://support.microsoft.com/help/5068202. Report only: Windows Update does this by itself.
+    $servicing = 'HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot\Servicing'
+    $cert = Get-CsRegValue $servicing 'UEFICA2023Status'
+    $certError = Get-CsRegValue $servicing 'UEFICA2023Error'
+    if ($cert -eq 'Updated') { New-CsCheck 'Secure Boot certificates' 'ok' '2023 version installed' }
+    elseif ($cert) { New-CsCheck 'Secure Boot certificates' 'skip' "2023 version: $cert$(if ($certError) { ", error $certError" }). Windows Update installs them; FACEIT has not said that it checks this" }
+    try {
+        $tpm = Get-Tpm -ErrorAction Stop
+        if ($tpm.TpmPresent -and $tpm.TpmReady) { New-CsCheck 'TPM' 'ok' 'ready' } else { New-CsCheck 'TPM' 'fail' 'not ready' }
+    } catch { New-CsCheck 'TPM' 'warn' 'state unknown' }
+
+    $bcd = (Invoke-CsNative 'bcdedit' @('/enum', '{current}')) -join "`n"
+    if (-not $bcd) { return New-CsCheck 'Boot settings' 'warn' 'bcdedit returned nothing' }
+    $bad = @(
+        foreach ($flag in 'testsigning', 'nointegritychecks', 'debug') {
+            if (Test-CsBootFlag $bcd $flag) { New-CsCheck "bcdedit $flag" 'fail' 'on: FACEIT will refuse to start' }
+        }
+        if ($bcd -match '(?im)^nx\s+AlwaysOff') { New-CsCheck 'DEP (nx)' 'fail' 'AlwaysOff: FACEIT will refuse to start' }
+        if ($bcd -match '(?im)^hypervisorlaunchtype\s+Off') { New-CsCheck 'hypervisorlaunchtype' 'fail' 'Off: VBS cannot run' }
+    )
+    if ($bad.Count) { $bad } else { New-CsCheck 'Boot settings' 'ok' 'no blocked bcdedit flag' }
+    # Only there when a guide or a board tool set them. Not a FACEIT blocker, but slow.
+    foreach ($flag in 'useplatformclock', 'useplatformtick', 'disabledynamictick') {
+        if (Test-CsBootFlag $bcd $flag) { New-CsCheck "bcdedit $flag" 'warn' 'on (left by a tweak guide or a board tool). It can cost performance; FACEIT explains it: https://support.faceit.com/hc/en-us/articles/14605964372124' }
+    }
 }
 
 function Get-CsFaceitChecks($P, [bool]$Admin) {
     $cv = Get-Item 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
     $build = [int]$cv.GetValue('CurrentBuildNumber')
-    if ($build -ge 22000) {
-        New-CsCheck 'Windows' 'ok' "Windows 11 build $build.$($cv.GetValue('UBR')) ($($cv.GetValue('DisplayVersion')))"
-        Get-CsWindowsSupport $P $build "$($cv.GetValue('EditionID'))"
-    } else { New-CsCheck 'Windows' 'fail' "build ${build}: FACEIT requires Windows 11" }
+    New-CsCheck 'Windows' 'ok' "build $build.$($cv.GetValue('UBR')) ($($cv.GetValue('DisplayVersion')), $($cv.GetValue('EditionID')))"
+    Get-CsWindowsSupport $P $build "$($cv.GetValue('EditionID'))"
     $branch = Get-CsRegValue 'HKLM:\SOFTWARE\Microsoft\WindowsSelfHost\UI\Selection' 'UIBranch'
     if ($branch) { New-CsCheck 'Windows Insider' 'fail' "enrolled in '$branch': FACEIT does not support Insider builds" }
 
-    if (-not $Admin) { New-CsCheck 'Secure Boot, TPM, bcdedit' 'skip' 'not elevated: these checks need administrator rights' }
-    else {
-        try { if (Confirm-SecureBootUEFI -ErrorAction Stop) { New-CsCheck 'Secure Boot' 'ok' 'on' } else { New-CsCheck 'Secure Boot' 'fail' 'off' } }
-        catch { New-CsCheck 'Secure Boot' 'fail' 'unsupported (Legacy/CSM boot?)' }
-        try {
-            $tpm = Get-Tpm -ErrorAction Stop
-            if ($tpm.TpmPresent -and $tpm.TpmReady) { New-CsCheck 'TPM' 'ok' 'ready' } else { New-CsCheck 'TPM' 'fail' 'not ready' }
-        } catch { New-CsCheck 'TPM' 'warn' 'state unknown' }
-        $bcd = (bcdedit /enum '{current}' 2>$null) -join "`n"
-        $bad = $false
-        foreach ($flag in 'testsigning', 'nointegritychecks', 'debug') {
-            $m = [regex]::Match($bcd, "(?im)^$flag\s+(\S+)")
-            if ($m.Success -and -not (Test-CsMatch $m.Groups[1].Value '^(No|Hay|Off|Nein|Non|Nee|Nie)')) { $bad = $true; New-CsCheck "bcdedit $flag" 'fail' 'on: FACEIT will refuse to start' }
-        }
-        $nx = [regex]::Match($bcd, '(?im)^nx\s+(\S+)')
-        if ($nx.Success -and (Test-CsMatch $nx.Groups[1].Value 'AlwaysOff')) { $bad = $true; New-CsCheck 'DEP (nx)' 'fail' 'AlwaysOff: FACEIT will refuse to start' }
-        $hv = [regex]::Match($bcd, '(?im)^hypervisorlaunchtype\s+(\S+)')
-        if ($hv.Success -and (Test-CsMatch $hv.Groups[1].Value '^Off')) { $bad = $true; New-CsCheck 'hypervisorlaunchtype' 'fail' 'Off: VBS cannot run' }
-        if (-not $bcd) { New-CsCheck 'Boot settings' 'warn' 'bcdedit returned nothing' }
-        elseif (-not $bad) { New-CsCheck 'Boot settings' 'ok' 'no blocked bcdedit flag' }
-    }
+    if ($Admin) { Get-CsBootChecks }
+    else { New-CsCheck 'Secure Boot, TPM, bcdedit' 'skip' 'not elevated: these checks need administrator rights' }
 
     $dg = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction SilentlyContinue
     if ($dg) {
-        if ($dg.VirtualizationBasedSecurityStatus -eq 2) { New-CsCheck 'VBS' 'ok' 'running' } else { New-CsCheck 'VBS' 'warn' 'not running (needed at higher Elo)' }
-        if (@($dg.SecurityServicesRunning) -contains 2) { New-CsCheck 'Memory Integrity (HVCI)' 'ok' 'on' } else { New-CsCheck 'Memory Integrity (HVCI)' 'warn' 'off (FACEIT may ask for it)' }
+        if ($dg.VirtualizationBasedSecurityStatus -eq 2) { New-CsCheck 'VBS' 'ok' 'running' } else { New-CsCheck 'VBS' 'warn' 'not running: FACEIT requires VBS and IOMMU for more and more players, starting at high Elo' }
+        if (@($dg.SecurityServicesRunning) -contains 2) { New-CsCheck 'Memory Integrity (HVCI)' 'ok' 'on' } else { New-CsCheck 'Memory Integrity (HVCI)' 'warn' 'off: turn it on for security. FACEIT may ask for it' }
     }
     foreach ($svc in 'FACEIT', 'wuauserv', 'CryptSvc', 'W32Time', 'Winmgmt', 'BFE') {
         $s = Get-Service -Name $svc -ErrorAction SilentlyContinue
@@ -153,6 +188,17 @@ function Get-CsFaceitChecks($P, [bool]$Admin) {
         if ($s.StartType -eq 'Disabled') { New-CsCheck "Service $svc" 'fail' 'Disabled: set it back to Manual' }
         else { New-CsCheck "Service $svc" 'ok' "$($s.StartType)" }
     }
+}
+
+# Only one of the two dies has V-Cache. Windows must run CS2 on that one, which needs all of these.
+function Get-CsX3dChecks {
+    if (@(Get-AppxPackage -Name 'Microsoft.XboxGamingOverlay' -ErrorAction SilentlyContinue).Count) { New-CsCheck 'X3D: Xbox Game Bar' 'ok' 'installed' }
+    else { New-CsCheck 'X3D: Xbox Game Bar' 'warn' 'missing: install it from Microsoft Store (9NZKPSTSNW4P)' }
+    $driver = try { @(Get-CsDevices | Where-Object { Test-CsMatch $_.FriendlyName '3D V-Cache' }).Count } catch { 0 }
+    if ($driver) { New-CsCheck 'X3D: AMD 3D V-Cache driver' 'ok' 'present' } else { New-CsCheck 'X3D: AMD 3D V-Cache driver' 'warn' 'not found: install the AMD chipset driver' }
+    $plan = Get-CsRegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' 'ActivePowerScheme'
+    if ($plan -eq '381b4222-f694-41f0-9685-ff5bb260df2e') { New-CsCheck 'X3D: power plan' 'ok' 'Balanced' }
+    else { New-CsCheck 'X3D: power plan' 'warn' 'not Balanced. A High performance plan can keep Windows from parking the other die' }
 }
 
 function Get-CsSettingChecks($Displays) {
@@ -163,8 +209,14 @@ function Get-CsSettingChecks($Displays) {
         else { New-CsCheck $name 'ok' "$mode (highest available)" }
     }
     # No value means the Windows default, which is on.
-    if ((Get-CsRegValue 'HKCU:\Software\Microsoft\GameBar' 'AutoGameModeEnabled') -eq 0) { New-CsCheck 'Game Mode' 'warn' 'off' }
+    if ((Get-CsRegValue 'HKCU:\Software\Microsoft\GameBar' 'AutoGameModeEnabled') -eq 0) { New-CsCheck 'Game Mode' 'warn' 'off: Settings > Gaming > Game Mode' }
     else { New-CsCheck 'Game Mode' 'ok' 'on' }
+    if (Test-CsHardware 'DualCcdX3D') { Get-CsX3dChecks }
+
+    try {
+        if ((Get-MpPreference -ErrorAction Stop).ScanOnlyIfIdleEnabled) { New-CsCheck 'Defender scheduled scans' 'ok' 'wait until the PC is idle' }
+        else { New-CsCheck 'Defender scheduled scans' 'warn' 'may start while you play. Default is only when idle: Set-MpPreference -ScanOnlyIfIdleEnabled $true' }
+    } catch { New-CsCheck 'Defender scheduled scans' 'skip' 'settings not readable (another antivirus?)' }
 
     if (-not (Test-Path $script:BackupDir)) { New-CsCheck 'CS-FPS-OS backups' 'ok' 'none: no step has been applied' }
     else {
@@ -183,12 +235,14 @@ function Get-CsAuditData {
     $admin = [bool](Test-CsAdmin)
     $os = Get-CimInstance Win32_OperatingSystem
     $procs = @(Get-Process)
+    $startup = try { @(Get-CsStartupEntries | Where-Object { -not $_.Off } | ForEach-Object { $_.Name }) } catch { Write-Verbose "Startup apps not read: $($_.Exception.Message)"; @() }
+    $adapters = try { @(Get-CsPhysicalAdapters) } catch { Write-Verbose "Adapters not read: $($_.Exception.Message)"; @() }
     $displays = @(try { Get-CsDisplays } catch { Write-Verbose "Displays not read: $($_.Exception.Message)" })
     $faceit = @(Get-CsFaceitChecks $p $admin)
-    $keys = @($p.NicProperties.Keys)
+    $keys = @($p.NicProperties.Keys) + @($p.Extended.NicProperties.Keys)
 
     $hardware = [ordered]@{}
-    foreach ($k in 'Printer', 'Bluetooth', 'Wifi', 'Laptop', 'Touch', 'XboxPad', 'Hdd', 'Domain') { $hardware[$k] = [bool](Test-CsHardware $k) }
+    foreach ($k in 'Printer', 'Bluetooth', 'Wifi', 'Laptop', 'Touch', 'XboxPad', 'Hdd', 'SmartCard', 'DualCcdX3D', 'Domain') { $hardware[$k] = [bool](Test-CsHardware $k) }
 
     [pscustomobject]@{
         Tool          = 'CS-FPS-OS'
@@ -210,7 +264,8 @@ function Get-CsAuditData {
         Hardware      = [pscustomobject]$hardware
         Gpus          = @(Get-CsAuditGpus)
         Displays      = $displays
-        Network       = @(foreach ($a in Get-CsPhysicalAdapters) {
+        Startup       = [pscustomobject]@{ Apps = @($startup); StoreApps = @(Get-CsStoreStartup) }
+        Network       = @(foreach ($a in $adapters) {
             [pscustomobject]@{
                 Name = $a.Name; Description = $a.InterfaceDescription; Status = "$($a.Status)"; LinkSpeed = "$($a.LinkSpeed)"
                 Settings = @(Get-NetAdapterAdvancedProperty -Name $a.Name -ErrorAction SilentlyContinue | Where-Object { $keys -contains $_.RegistryKeyword } | ForEach-Object {
@@ -259,6 +314,13 @@ function Show-CsAudit($Data) {
     if (-not @($Data.Gpus).Count) { Write-Skip 'no graphics card found' }
     foreach ($g in $Data.Gpus) { Write-Host "  $($g.Name) - driver $($g.DriverVersion) ($($g.DriverDate))" }
 
+    Write-Step 'Starts at sign-in'
+    Write-Host "  Apps ($(@($Data.Startup.Apps).Count)): $($Data.Startup.Apps -join ', ')"
+    if (@($Data.Startup.StoreApps).Count) {
+        Write-Host "  Store apps ($(@($Data.Startup.StoreApps).Count)): $($Data.Startup.StoreApps -join ', ')"
+        Write-Host '    CS-FPS-OS only lists these. Switch them off in Settings > Apps > Startup.' -ForegroundColor DarkGray
+    }
+
     Write-Step 'Network adapters'
     foreach ($a in $Data.Network) {
         Write-Host "  $($a.Name) - $($a.Description) [$($a.Status), $($a.LinkSpeed)]"
@@ -270,6 +332,15 @@ function Show-CsAudit($Data) {
     Write-Step 'FACEIT readiness'
     foreach ($c in $Data.Faceit) { Show-CsCheck $c }
     Write-Host "`n  $(Get-CsVerdictText $Data.Verdict)" -ForegroundColor $(if ($Data.Verdict -eq 'pass') { 'Green' } else { 'Yellow' })
+}
+
+# Paths and account names can identify a person, so these are printed but never part of the data or a report file.
+function Show-CsAuditPrivate {
+    $other = Get-CsUserMismatch
+    if ($other) { Write-Bad "Signed-in user is $other; this window runs as another account." }
+    if (-not (Test-CsAdmin)) { return }
+    $ex = try { @((Get-MpPreference -ErrorAction Stop).ExclusionPath | Where-Object { $_ }) } catch { @() }
+    if ($ex.Count) { Write-Host "  Defender skips $($ex.Count) folder(s): $($ex -join ', ')" }
 }
 
 # ---------------------------------------------------------------- export
@@ -321,6 +392,7 @@ function Export-CsAuditHtml {
     $procs = @($s.TopProcesses | ForEach-Object { , @($_.Name, "$($_.MB) MB") })
     $hw = @($Data.Hardware.PSObject.Properties | ForEach-Object { , @($_.Name, $(if ($_.Value) { 'yes' } else { 'no' })) })
     $gpus = @($Data.Gpus | ForEach-Object { , @($_.Name, $_.DriverVersion, $_.DriverDate) })
+    $startup = @(foreach ($n in $Data.Startup.Apps) { , @($n, 'App') }) + @(foreach ($n in $Data.Startup.StoreApps) { , @($n, 'Store app') })
     $nics = foreach ($a in $Data.Network) {
         "<h3>$(ConvertTo-CsHtml $a.Name)</h3><p class=""dim"">$(ConvertTo-CsHtml "$($a.Description) - $($a.Status), $($a.LinkSpeed)")</p>"
         $rows = @($a.Settings | ForEach-Object { , @($_.Name, $_.Value) })
@@ -387,6 +459,8 @@ $(ConvertTo-CsHtmlTable @('Hardware', 'Found') $hw)</section>
 </div>
 <h2>Graphics</h2>
 $(ConvertTo-CsHtmlTable @('Graphics card', 'Driver', 'Driver date') $gpus)
+<h2>Starts at sign-in</h2>
+$(ConvertTo-CsHtmlTable @('Name', 'Type') $startup)
 <h2>Network adapters</h2>
 $($nics -join "`n")
 </main>
@@ -463,6 +537,8 @@ function Get-CsAudit {
 
     $data = Get-CsAuditData
     Show-CsAudit $data
+    Show-CsAuditPrivate
+    Show-CsRetiredHint (Get-CsProfile)
     if (-not ($Html -or $Json)) { return }
     if (-not $OutputFolder) {
         $OutputFolder = [Environment]::GetFolderPath('Desktop')

@@ -1,6 +1,8 @@
 #requires -Version 5.1
-<# Uninstalls OneDrive and ~50 built-in apps for all users. NOT undone by Restore. #>
+<# Removes about 30 built-in apps for all users. NOT undone by Restore.
+   -Extended also uninstalls OneDrive, Xbox Game Bar (not on dual-CCD X3D CPUs) and apps that can hold your own data. #>
 [CmdletBinding()]
-param([switch]$KeepOneDrive, [switch]$Preview)
+param([switch]$Extended, [switch]$KeepOneDrive, [switch]$Preview)
 Import-Module (Join-Path $PSScriptRoot '..\src\CSFPSOS.psm1') -Force -DisableNameChecking
-Invoke-CsRun -Steps Apps -Options $PSBoundParameters -Preview:$Preview
+$r = Invoke-CsRun -Steps Apps -Options $PSBoundParameters -Preview:$Preview
+if ($r.Failed -or $r.FailedSteps.Count) { exit 1 }

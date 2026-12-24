@@ -13,13 +13,14 @@ BeforeDiscovery {
 BeforeAll {
     $root = Split-Path -Parent $PSScriptRoot
     $cfg = Import-PowerShellDataFile (Join-Path $root 'src\profile.psd1')
+    $registry = @($cfg.Registry) + $cfg.ActiveHours + $cfg.Extended.Registry + $cfg.Gpu.Settings
     Import-Module (Join-Path $root 'src\CSFPSOS.psm1') -Force -DisableNameChecking
     function Get-Ast([string]$Path) { [System.Management.Automation.Language.Parser]::ParseFile($Path, [ref]$null, [ref]$null) }
 }
 
 Describe 'Profile data' {
     It 'has complete registry entries with a known kind and hive' {
-        foreach ($r in $cfg.Registry) {
+        foreach ($r in $registry) {
             $why = "$($r.Path)\$($r.Name)"
             foreach ($k in 'Path', 'Name', 'Kind', 'Value') { $r.ContainsKey($k) | Should -BeTrue -Because "$why needs $k" }
             $r.Kind | Should -BeIn @('String', 'ExpandString', 'Binary', 'DWord', 'QWord', 'MultiString') -Because $why
@@ -27,23 +28,24 @@ Describe 'Profile data' {
         }
     }
     It 'has no duplicate registry values' {
-        $cfg.Registry | Group-Object { "$($_.Path)|$($_.Name)" } | Where-Object Count -gt 1 | Should -BeNullOrEmpty
+        $registry | Group-Object { "$($_.Path)|$($_.Name)" } | Where-Object Count -gt 1 | Should -BeNullOrEmpty
     }
     It 'has complete service groups' {
-        foreach ($g in $cfg.Groups) {
+        foreach ($g in @($cfg.Groups) + $cfg.Extended.Groups) {
             foreach ($k in 'Name', 'Detect', 'Services', 'UserServices') { $g.ContainsKey($k) | Should -BeTrue -Because "group '$($g.Name)' needs $k" }
         }
     }
     It 'uses digit strings for adapter values (Restore accepts nothing else)' {
-        foreach ($k in $cfg.NicProperties.Keys) {
-            $cfg.NicProperties[$k] | Should -BeOfType [string] -Because $k
-            $cfg.NicProperties[$k] | Should -Match '^\d{1,6}$' -Because $k
+        foreach ($set in $cfg.NicProperties, $cfg.Extended.NicProperties) {
+            foreach ($k in $set.Keys) {
+                $set[$k] | Should -BeOfType [string] -Because $k
+                $set[$k] | Should -Match '^\d{1,6}$' -Because $k
+            }
         }
     }
     It 'has only registry entries that Restore can undo' {
-        InModuleScope CSFPSOS -Parameters @{ R = $cfg.Registry } {
+        InModuleScope CSFPSOS -Parameters @{ R = $registry } {
             param($R)
-            Mock Get-CsTaskTargets { }
             $allow = Get-CsRestoreAllowList (Get-CsProfile)
             foreach ($e in $R) {
                 Test-CsRestoreRegistry ([pscustomobject]@{ Path = $e.Path; Name = $e.Name; Existed = $true; Kind = $e.Kind; Value = $e.Value }) $allow | Should -BeTrue -Because $e.Path
@@ -62,10 +64,11 @@ Describe 'Menu' {
         $menu.Count | Should -BeGreaterThan 0
         foreach ($m in $menu) { Join-Path $root "scripts\$($m.Script).ps1" | Should -Exist }
     }
-    It 'has a unique key per entry, and leaves Q for Quit' {
+    It 'has a unique key per entry, and leaves Q for Quit and E for Extended' {
         $keys = @($menu | ForEach-Object { $_.Key })
         ($keys | Group-Object | Where-Object Count -gt 1) | Should -BeNullOrEmpty
         $keys | Should -Not -Contain 'Q'
+        $keys | Should -Not -Contain 'E'
     }
     It 'asks for confirmation before every entry that changes something' {
         foreach ($m in $menu) {
@@ -83,9 +86,9 @@ Describe 'Steps' {
         $p.StaticType | Should -Be ([switch])
         $ast.Extent.Text | Should -Match 'Invoke-CsRun\b.*-Preview:\$Preview'
     }
-    It 'has a Step function for every step, accepted by Invoke-CsRun, with Apps last' {
+    It 'has a function for every step, accepted by Invoke-CsRun, with Apps last' {
         InModuleScope CSFPSOS {
-            foreach ($s in $script:AllSteps) { Get-Command "Step-$s" -CommandType Function -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty -Because "Step-$s" }
+            foreach ($s in $script:AllSteps) { Get-Command $(if ($s -eq 'Apps') { 'Invoke-CsApps' } else { "Step-$s" }) -CommandType Function -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty -Because "Step-$s" }
             $set = (Get-Command Invoke-CsRun).Parameters['Steps'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] }
             @($set.ValidValues | Sort-Object) | Should -Be @($script:AllSteps | Sort-Object)
             $script:AllSteps[-1] | Should -Be 'Apps'

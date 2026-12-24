@@ -156,15 +156,16 @@ function Show-CsGpuReport {
     if ($s.MpoDisabled) { Write-Bad 'Multiplane overlay was turned off on this PC (OverlayTestMode = 5). CS-FPS-OS did not do it and leaves it alone.' }
 }
 
-function Step-Gpu($State, $P, $O) {
+# Read-only, like every step: returns the changes it wants.
+function Step-Gpu($P, $O) {
     Show-CsGpuReport
     if (-not @(Get-CsGpus).Count) { return }
     foreach ($s in $P.Gpu.Settings) {
-        if (-not ($O.ContainsKey($s.Option) -and $O[$s.Option])) { Write-Skip "$($s.Label): left as it is (opt-in: -$($s.Option))"; continue }
+        if (-not (Test-CsOption $O $s.Option)) { Write-Skip "$($s.Label): left as it is (opt-in: -$($s.Option))"; continue }
         $now = Get-CsGpuState
         if ($now."$($s.Needs)" -ne $true) { Write-Skip "$($s.Label): this GPU or driver does not report support, not changed"; continue }
         if ($now."$($s.Active)" -eq $true) { Write-Skip "$($s.Label): already on"; continue }
-        if (Set-CsRegValue $State $s.Path $s.Name $s.Kind $s.Value) { Write-Ok "$($s.Label): on$(if ($s.Reboot) { ' (needs a reboot)' })" }
-        else { Write-Skip "$($s.Label): already set, waiting for a reboot" }
+        $change = New-CsRegChange $s.Path $s.Name $s.Kind $s.Value "$($s.Label): on$(if ($s.Reboot) { ' (needs a reboot)' })"
+        if ($change) { $change } else { Write-Skip "$($s.Label): already set, waiting for a reboot" }
     }
 }
