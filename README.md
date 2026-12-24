@@ -38,7 +38,7 @@ Stripped builds such as AtlasOS, ReviOS and Tiny11 fail FACEIT with *"missing se
 PowerShell, **as administrator**:
 
 ```powershell
-$v='v1.1.0'; $sha='B47DC5F8C36964B81956E07855CFED1948823414D61F609C9379716D97A3A55A'; $z="$env:TEMP\CS-FPS-OS-$v.zip"; $d="$env:TEMP\CS-FPS-OS-$v"
+$v='v1.2.0'; $sha='4C3D8D596A7028E7733215999CD2BCA5689ECE29D6FA0929E32DA2DB5A02114C'; $z="$env:TEMP\CS-FPS-OS-$v.zip"; $d="$env:TEMP\CS-FPS-OS-$v"
 iwr "https://github.com/Zazzop/CS-FPS-OS/releases/download/$v/CS-FPS-OS-$v.zip" -OutFile $z -UseBasicParsing
 if ((Get-FileHash $z -Algorithm SHA256).Hash -ne $sha) { Remove-Item $z; throw 'SHA-256 mismatch: download not trusted' }
 Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS-OS.ps1"
