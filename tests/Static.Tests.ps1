@@ -4,7 +4,7 @@
 BeforeAll {
     $root = Split-Path -Parent $PSScriptRoot
     $cfg = Import-PowerShellDataFile (Join-Path $root 'src\profile.psd1')
-    $code = (Get-ChildItem $root -Recurse -Include *.ps1, *.psm1 -Exclude *.Tests.ps1 | ForEach-Object { Get-Content $_.FullName -Raw }) -join "`n"
+    $code = (Get-ChildItem $root | Where-Object Name -NotIn '.git', '.claude' | Get-ChildItem -Recurse -File -Include *.ps1, *.psm1 -Exclude *.Tests.ps1 | ForEach-Object { Get-Content $_.FullName -Raw }) -join "`n"
     $disabled = @($cfg.Services) + $cfg.UserServices + @($cfg.Groups | ForEach-Object { $_.Services; $_.UserServices })
 }
 
@@ -100,7 +100,7 @@ Describe 'Security model' {
 }
 
 Describe 'Scripts parse' {
-    It '<_> has no syntax errors' -ForEach @(Get-ChildItem (Split-Path -Parent $PSScriptRoot) -Recurse -Include *.ps1, *.psm1 | ForEach-Object FullName) {
+    It '<_> has no syntax errors' -ForEach @(Get-ChildItem (Split-Path -Parent $PSScriptRoot) | Where-Object Name -NotIn '.git', '.claude' | Get-ChildItem -Recurse -File -Include *.ps1, *.psm1 | ForEach-Object FullName) {
         $errs = $null
         [System.Management.Automation.Language.Parser]::ParseFile($_, [ref]$null, [ref]$errs) | Out-Null
         $errs | Should -BeNullOrEmpty

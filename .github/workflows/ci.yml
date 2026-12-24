@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   test:
+    name: Tests and static analysis (PowerShell 7)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -21,21 +22,49 @@ jobs:
           Install-Module Pester -MinimumVersion 5.5 -Force -Scope CurrentUser
           Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
 
-      - name: Safety tests (Pester)
+      - name: Safety and unit tests (Pester)
         shell: pwsh
         run: |
-          $r = Invoke-Pester -Path ./tests -PassThru -Output Detailed
-          if ($r.FailedCount) { exit 1 }
+          Import-Module Pester -MinimumVersion 5.5
+          $c = New-PesterConfiguration
+          $c.Run.Path = './tests'
+          $c.Run.PassThru = $true
+          $c.Output.Verbosity = 'Detailed'
+          $c.TestResult.Enabled = $true
+          $c.TestResult.OutputFormat = 'NUnitXml'
+          $c.TestResult.OutputPath = './test-results.xml'
+          $r = Invoke-Pester -Configuration $c
+          if ($r.Result -ne 'Passed') { exit 1 }   # also catches a test file that fails to load
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pester-results
+          path: test-results.xml
+          if-no-files-found: warn
 
       - name: Static analysis (PSScriptAnalyzer)
+        if: always()
         shell: pwsh
         run: |
-          $found = foreach ($p in './src', './scripts', './CS-FPS-OS.ps1') { Invoke-ScriptAnalyzer -Path $p -Recurse -Settings ./PSScriptAnalyzerSettings.psd1 }
+          $found = foreach ($p in './src', './scripts', './tests/ci', './CS-FPS-OS.ps1') { Invoke-ScriptAnalyzer -Path $p -Recurse -Settings ./PSScriptAnalyzerSettings.psd1 }
           $found | Format-Table RuleName, Severity, ScriptName, Line -AutoSize
           if ($found) { exit 1 }
 
-      - name: Preview run (read-only, Windows PowerShell 5.1)
+  windows-powershell:
+    name: Parse, preview and audit (Windows PowerShell 5.1)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Parse every script
+        shell: powershell
+        run: ./tests/ci/Parse.ps1
+
+      - name: Preview every step and run Audit (read-only)
         shell: powershell
         run: |
-          & ./scripts/All.ps1 -Preview
+          ./tests/ci/Preview.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if (Test-Path "$env:ProgramData\CS-FPS-OS") { throw 'Preview must not write a backup folder' }
