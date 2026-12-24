@@ -60,7 +60,7 @@ function Show-Menu {
     Write-Host '  [Q] Quit'
     Write-Host ''
     Write-Host '  Never touched: TPM, Secure Boot, VBS/HVCI, bcdedit, Windows Update, Defender, power plan.'
-    if ($script:otherUser) { Write-Host "`n  [!] Signed in as $script:otherUser but running as $env:USERNAME: per-user settings will go to this admin account." -ForegroundColor Yellow } -ForegroundColor DarkGray
+    if ($script:otherUser) { Write-Host "`n  [!] Signed in as $script:otherUser but running as $env:USERNAME: per-user settings will go to this admin account." -ForegroundColor Yellow }
 }
 
 # Warn once if a different (admin) account was used to elevate: HKCU settings would miss the gamer.

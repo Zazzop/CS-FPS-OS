@@ -580,8 +580,10 @@ function Invoke-CsRestore {
     if (-not (Test-CsAdmin)) { throw 'Administrator rights are required.' }
     if (-not (Test-Path $script:BackupDir)) { Write-Skip "Nothing to restore (no $script:BackupDir)"; return }
     Initialize-CsBackupDir
-    $files = if ($BackupFile) { @(Get-Item $BackupFile) }
-             else { @(Get-ChildItem $script:BackupDir -Filter 'backup-*.json' -ErrorAction SilentlyContinue | Sort-Object Name -Descending) }
+    # @() around the whole if: PowerShell unrolls a one-item array returned by a statement, and
+    # .Count on a single FileInfo throws under StrictMode 2 (v1.1.0 failed with one backup).
+    $files = @(if ($BackupFile) { Get-Item $BackupFile }
+               else { Get-ChildItem $script:BackupDir -Filter 'backup-*.json' -ErrorAction SilentlyContinue | Sort-Object Name -Descending })
     if (-not $files.Count) { Write-Skip "Nothing to restore (no backups in $script:BackupDir)"; return }
     $p = Get-CsProfile
     $allow = Get-CsRestoreAllowList $p
@@ -669,5 +671,9 @@ function Get-CsAudit {
     }
     if ($ok) { Write-Host "`n  FACEIT checks passed." -ForegroundColor Green } else { Write-Host "`n  Fix the items marked [!] before queueing on FACEIT." -ForegroundColor Yellow }
 }
+
+# Feature files (src\CSFPSOS.<Feature>.ps1) are dot-sourced into module scope, so they can use
+# every helper above. Each one owns one feature; the engine above wires them in.
+foreach ($feature in @(Get-ChildItem (Join-Path $PSScriptRoot 'CSFPSOS.*.ps1') -ErrorAction SilentlyContinue | Sort-Object Name)) { . $feature.FullName }
 
 Export-ModuleMember -Function Get-CsProfile, Test-CsAdmin, Test-CsHardware, Invoke-CsRun, Invoke-CsRestore, Get-CsAudit, Get-CsCs2Exe, Get-CsSteamLibraries
