@@ -40,6 +40,7 @@ $menu = @(
     @{ Key = '6'; Script = 'Network';  Text = 'Network       adapter latency tuning, NetBIOS/discovery off, DSCP for CS2'; Confirm = $true }
     @{ Key = '7'; Script = 'CS2';      Text = 'CS2           fullscreen optimizations off, high-performance GPU'; Confirm = $true }
     @{ Key = '8'; Script = 'Apps';     Text = 'Apps          remove OneDrive + ~50 built-in apps (NOT undoable)'; Confirm = $true; Hard = $true }
+    @{ Key = 'G'; Script = 'GPU';      Text = 'GPU           turn on hardware-accelerated GPU scheduling if supported (optional, reboot)'; Confirm = $true; Args = @{ Hags = $true } }
     @{ Key = '9'; Script = 'Restore';  Text = 'Restore       undo everything CS-FPS-OS changed (except removed apps)'; Confirm = $true }
 )
 

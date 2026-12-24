@@ -56,6 +56,7 @@ Or download the ZIP from [Releases](https://github.com/Zazzop/CS-FPS-OS/releases
 [6] Network       adapter latency tuning, NetBIOS/discovery off, DSCP for CS2
 [7] CS2           fullscreen optimizations off, high-performance GPU
 [8] Apps          remove OneDrive + ~50 built-in apps (NOT undoable)
+[G] GPU           turn on hardware-accelerated GPU scheduling if supported (optional, reboot)
 [9] Restore       undo everything CS-FPS-OS changed (except removed apps)
 ```
 
@@ -128,6 +129,18 @@ Not changed: TCP auto-tuning, Nagle/`TcpNoDelay` and receive buffers. CS2 traffi
 - Delivery Optimization P2P is off.
 - **The power plan is not touched.** Keep yours, or the one your vendor ships.
 
+## 🖥️ GPU
+
+GPUs are recognised by PCI vendor ID (NVIDIA, AMD, Intel), including laptops with two GPUs.
+By default this step **only reports** the GPU, its driver and the state below. Apply ALL changes no GPU setting.
+
+| Setting | What CS-FPS-OS does | Why |
+|---|---|---|
+| Hardware-accelerated GPU scheduling (HAGS) | Opt-in: menu **[G]** or `-Hags`. Set only if the GPU and driver report support. Needs a reboot. Restore undoes it. | Microsoft says users "should not notice any significant changes". Try it and measure on your PC. |
+| Multiplane overlay (MPO) | Reported if someone turned it off, never changed | Turning it off is a workaround for flicker, not an FPS setting |
+
+Not changed: GPU drivers, driver control panel settings, driver timeouts (TDR), and "Optimizations for windowed games". The last one is for DirectX 10/11 games in a window; you can set it in Windows Settings.
+
 ## 🛡️ What it never touches (FACEIT checks these)
 
 FACEIT AC blocks the game if any of these are off. `tests/Static.Tests.ps1` stops the code from ever changing them.
@@ -159,6 +172,8 @@ FACEIT AC blocks the game if any of these are off. `tests/Static.Tests.ps1` stop
 | TCP auto-tuning disabled | Slower downloads, no game benefit |
 | `Win32PrioritySeparation = 0x26` | Already the client default |
 | "GPU Priority = 8" in MMCSS | Documented as *not used* |
+| Disabling MPO "for FPS" | A flicker workaround. No measured FPS gain that we could find |
+| HAGS as a big FPS boost | Microsoft expects no noticeable change, so it is opt-in here |
 | Disabling VBS/HVCI "for FPS" | FACEIT stops letting you play |
 
 ## ↩️ Undo
@@ -184,12 +199,13 @@ Restore checks every backup before using it: see [Security](#-security).
 |---|---|
 | `CS-FPS-OS.ps1` | Menu (self-elevates) |
 | `scripts\Audit.ps1` | Read-only report |
-| `scripts\All.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-DefenderExclusion] [-SkipApps] [-Preview]` | Every step |
+| `scripts\All.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-DefenderExclusion] [-Hags] [-SkipApps] [-Preview]` | Every step |
 | `scripts\Services.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter]` | Services |
 | `scripts\Tweaks.ps1` | Registry tweaks |
 | `scripts\Tasks.ps1` | Scheduled tasks + startup apps |
 | `scripts\Network.ps1` | Network adapters |
 | `scripts\CS2.ps1 [-DefenderExclusion]` | cs2.exe tuning; optional Defender exclusion |
+| `scripts\GPU.ps1 [-Hags]` | GPU report; optional GPU scheduling |
 | `scripts\Apps.ps1 [-KeepOneDrive]` | App removal |
 | `scripts\Restore.ps1 [-BackupFile <path>]` | Undo |
 
@@ -228,7 +244,7 @@ CS-FPS-OS runs as administrator, so it is built to be safe to run and safe to un
 ## Sources
 
 - FACEIT: [security requirements](https://support.faceit.com/hc/en-us/articles/12452232454940-Enabling-Security-Requirements), [missing updates](https://support.faceit.com/hc/en-us/articles/360014237719), [kernel modified](https://support.faceit.com/hc/en-us/articles/360014174880), [forbidden drivers](https://support.faceit.com/hc/en-us/articles/360014237259), [service cannot be started](https://support.faceit.com/hc/en-us/articles/360014177880)
-- Microsoft: [svchost grouping](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring), [per-user services](https://learn.microsoft.com/windows/application-management/per-user-services-in-windows), [service guidance](https://learn.microsoft.com/windows/iot/iot-enterprise/optimize/services), [MMCSS](https://learn.microsoft.com/windows/win32/procthread/multimedia-class-scheduler-service)
+- Microsoft: [svchost grouping](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring), [per-user services](https://learn.microsoft.com/windows/application-management/per-user-services-in-windows), [service guidance](https://learn.microsoft.com/windows/iot/iot-enterprise/optimize/services), [MMCSS](https://learn.microsoft.com/windows/win32/procthread/multimedia-class-scheduler-service), [GPU scheduling](https://devblogs.microsoft.com/directx/hardware-accelerated-gpu-scheduling/), [GPU scheduling support flags](https://learn.microsoft.com/windows-hardware/drivers/ddi/d3dkmdt/ns-d3dkmdt-d3dkmt_wddm_2_7_caps), [windowed game optimizations](https://support.microsoft.com/topic/3f006843-2c7e-4ed0-9a5e-f9389e535952)
 - Community research: [valleyofdoom/PC-Tuning](https://github.com/valleyofdoom/PC-Tuning), [ChrisTitusTech/winutil](https://github.com/ChrisTitusTech/winutil), [ntdevlabs/tiny11builder](https://github.com/ntdevlabs/tiny11builder), [Raphire/Win11Debloat](https://github.com/Raphire/Win11Debloat)
 
 <sub>Not affiliated with Valve or FACEIT. Counter-Strike is a trademark of Valve Corporation. The icon comes from Simple Icons.</sub>

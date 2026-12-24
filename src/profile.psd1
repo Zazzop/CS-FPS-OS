@@ -102,6 +102,16 @@
     # wired routers that honour DSCP prioritise it; others ignore it harmlessly.
     QosDscp = 46
 
+    # GPU settings, all opt-in. Option: the switch that asks for it. Needs / Active: Get-CsGpuState
+    # properties that must be true before it is set, and that say it is already on.
+    # HAGS: 2 = on, 1 = off, missing = Windows decides.
+    Gpu = @{
+        Settings = @(
+            @{ Label = 'Hardware-accelerated GPU scheduling'; Option = 'Hags'; Needs = 'HagsSupported'; Active = 'HagsEnabled'; Reboot = $true
+               Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers'; Name = 'HwSchMode'; Kind = 'DWord'; Value = 2 }
+        )
+    }
+
     Tasks = @(
         '\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser'
         '\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser Exp'

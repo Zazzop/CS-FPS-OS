@@ -9,7 +9,7 @@
 
 Set-StrictMode -Version 2
 $script:BackupDir = Join-Path $env:ProgramData 'CS-FPS-OS'
-$script:AllSteps  = @('Services', 'Tweaks', 'Tasks', 'Network', 'CS2', 'Apps')
+$script:AllSteps  = @('Services', 'Tweaks', 'Tasks', 'Network', 'CS2', 'Gpu', 'Apps')
 $script:Preview   = $false
 $script:HwCache   = @{}
 $script:QosName   = 'CS-FPS-OS CS2'
@@ -421,13 +421,13 @@ function Step-Apps($State, $P, $O) {
 function Invoke-CsRun {
     <#
       Runs one or more steps with a single backup file, restore point and log.
-      Steps: Services, Tweaks, Tasks, Network, CS2, Apps (Apps always runs last: it cannot be undone).
-      Options: KeepPrinter, KeepBluetooth, KeepWifi, KeepOneDrive, DefenderExclusion.
+      Steps: Services, Tweaks, Tasks, Network, CS2, Gpu, Apps (Apps always runs last: it cannot be undone).
+      Options: KeepPrinter, KeepBluetooth, KeepWifi, KeepOneDrive, DefenderExclusion, Hags.
       -Preview: read-only; prints what would change and writes nothing.
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][ValidateSet('Services', 'Tweaks', 'Tasks', 'Network', 'CS2', 'Apps')][string[]]$Steps,
+        [Parameter(Mandatory)][ValidateSet('Services', 'Tweaks', 'Tasks', 'Network', 'CS2', 'Gpu', 'Apps')][string[]]$Steps,
         [hashtable]$Options = @{},
         [switch]$Preview
     )
@@ -487,12 +487,14 @@ function Get-CsRestoreAllowList($P) {
     )
     $services = @($P.Services) + $P.UserServices + @($P.Groups | ForEach-Object { $_.Services; $_.UserServices })
     $tasks = @(Get-CsTaskTargets $P | ForEach-Object { "$($_.TaskPath)|$($_.TaskName)" })
-    @{ Paths = $paths; Services = $services; Tasks = $tasks }
+    # GPU settings are allowed by exact value name: their key also holds driver debugging switches.
+    $values = @($P.Gpu.Settings | ForEach-Object { "$($_.Path)|$($_.Name)" })
+    @{ Paths = $paths; Values = $values; Services = $services; Tasks = $tasks }
 }
 
 function Test-CsRestoreRegistry($Entry, $Allow) {
     $nbt = '^HKLM:\\SYSTEM\\CurrentControlSet\\Services\\NetBT\\Parameters\\Interfaces\\Tcpip_\{[0-9A-Fa-f-]{36}\}$'
-    ($Allow.Paths -contains $Entry.Path -or $Entry.Path -match $nbt) -and
+    ($Allow.Paths -contains $Entry.Path -or $Allow['Values'] -contains "$($Entry.Path)|$($Entry.Name)" -or $Entry.Path -match $nbt) -and
         (-not $Entry.Existed -or $Entry.Kind -in 'String', 'ExpandString', 'Binary', 'DWord', 'QWord', 'MultiString')
 }
 
@@ -676,4 +678,4 @@ function Get-CsAudit {
 # every helper above. Each one owns one feature; the engine above wires them in.
 foreach ($feature in @(Get-ChildItem (Join-Path $PSScriptRoot 'CSFPSOS.*.ps1') -ErrorAction SilentlyContinue | Sort-Object Name)) { . $feature.FullName }
 
-Export-ModuleMember -Function Get-CsProfile, Test-CsAdmin, Test-CsHardware, Invoke-CsRun, Invoke-CsRestore, Get-CsAudit, Get-CsCs2Exe, Get-CsSteamLibraries
+Export-ModuleMember -Function Get-CsProfile, Test-CsAdmin, Test-CsHardware, Invoke-CsRun, Invoke-CsRestore, Get-CsAudit, Get-CsGpus, Get-CsGpuState, Show-CsGpuReport, Get-CsCs2Exe, Get-CsSteamLibraries
