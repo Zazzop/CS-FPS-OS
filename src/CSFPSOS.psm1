@@ -461,8 +461,8 @@ function Invoke-CsRun {
             } catch { Write-Bad "No restore point: $($_.Exception.Message.Trim()). The JSON backup still covers every change." }
         }
         foreach ($s in $ordered) {
-            & "Step-$s" $state $p $Options
-            Save-CsState $state      # after every step, so a crash never loses the record
+            # finally: a step that fails or is stopped with Ctrl+C still leaves a record of what it changed.
+            try { & "Step-$s" $state $p $Options } finally { Save-CsState $state }
         }
         Write-Step 'Done'
         if ($Preview) { Write-Host '  Preview finished. Run the same step without Preview to apply it.' -ForegroundColor Magenta }
@@ -506,73 +506,107 @@ function Resolve-CsAdapterName($Entry) {
     $Entry.Adapter
 }
 
+# Runs one undo action. $true when it worked or its target no longer exists; $false when Windows refused it.
+function Invoke-CsUndo([string]$What, [scriptblock]$Action) {
+    try { $null = & $Action; $true }
+    catch {
+        if ($_.CategoryInfo.Category -eq 'ObjectNotFound') { Write-Skip "${What}: no longer on this PC"; $true }
+        else { Write-Bad "${What}: $($_.Exception.Message.Trim())"; $false }
+    }
+}
+
 function Restore-CsBackup([string]$File, $Allow, $P) {
+    <# Undoes one backup. Returns nothing, or a state object with only the entries Windows refused, for a later retry. #>
     $s = Get-Content $File -Raw | ConvertFrom-Json
     Write-Step "Restoring $(Split-Path $File -Leaf) ($($s.Created))"
     $rejected = 0
+    $left = New-CsState @()
+    $left.Created = $s.Created
 
     # Reverse order, so a value set twice ends at its first (original) state.
     $reg = @($s.Registry); [array]::Reverse($reg)
     foreach ($r in $reg) {
         if (-not (Test-CsRestoreRegistry $r $Allow)) { $rejected++; Write-Bad "rejected (not a CS-FPS-OS setting): $($r.Path)\$($r.Name)"; continue }
-        try {
+        $ok = Invoke-CsUndo "$($r.Path)\$($r.Name)" {
             if ($r.Existed) {
                 $v = $r.Value
                 if ($r.Kind -eq 'Binary') { $v = [byte[]]@($v) }
                 elseif ($r.Kind -eq 'MultiString') { $v = [string[]]@($v) }
-                if (-not (Test-Path $r.Path)) { New-Item -Path $r.Path -Force | Out-Null }
-                New-ItemProperty -Path $r.Path -Name $r.Name -PropertyType $r.Kind -Value $v -Force | Out-Null
+                if (-not (Test-Path $r.Path)) { New-Item -Path $r.Path -Force -ErrorAction Stop | Out-Null }
+                New-ItemProperty -Path $r.Path -Name $r.Name -PropertyType $r.Kind -Value $v -Force -ErrorAction Stop | Out-Null
             } elseif (Test-Path $r.Path) {
-                Remove-ItemProperty -Path $r.Path -Name $r.Name -ErrorAction SilentlyContinue
+                try { Remove-ItemProperty -Path $r.Path -Name $r.Name -ErrorAction Stop }
+                catch [System.Management.Automation.PSArgumentException] { Write-Verbose "$($r.Name) is already gone" }
             }
-        } catch { Write-Bad "$($r.Path)\$($r.Name): $($_.Exception.Message.Trim())" }
+        }
+        if (-not $ok) { $left.Registry.Insert(0, $r) }   # keeps the original order
     }
-    Write-Ok "$(@($s.Registry).Count) registry values"
+    Write-Ok "$(@($s.Registry).Count - $left.Registry.Count) registry values"
 
     foreach ($v in @($s.Services)) {
         if ($Allow.Services -notcontains $v.Name -or ($null -ne $v.Start -and [int]$v.Start -notin 0..4)) { $rejected++; Write-Bad "rejected service entry: $($v.Name)"; continue }
         $key = "HKLM:\SYSTEM\CurrentControlSet\Services\$($v.Name)"
-        try {
+        if (-not (Test-Path $key)) { Write-Skip "$($v.Name): no longer on this PC"; continue }
+        $ok = Invoke-CsUndo $v.Name {
             if ($null -ne $v.Start) { Set-ItemProperty $key -Name Start -Value ([int]$v.Start) -Type DWord -ErrorAction Stop }
             if ($v.UserTemplate) {
-                if ($null -ne $v.UserServiceFlags) { Set-ItemProperty $key -Name UserServiceFlags -Value ([int]$v.UserServiceFlags) -Type DWord }
-                else { Remove-ItemProperty $key -Name UserServiceFlags -ErrorAction SilentlyContinue }
+                if ($null -ne $v.UserServiceFlags) { Set-ItemProperty $key -Name UserServiceFlags -Value ([int]$v.UserServiceFlags) -Type DWord -ErrorAction Stop }
+                else {
+                    try { Remove-ItemProperty $key -Name UserServiceFlags -ErrorAction Stop }
+                    catch [System.Management.Automation.PSArgumentException] { Write-Verbose 'UserServiceFlags is already gone' }
+                }
             }
-        } catch { Write-Bad "$($v.Name): $($_.Exception.Message.Trim())" }
+        }
+        if (-not $ok) { [void]$left.Services.Add($v) }
     }
-    Write-Ok "$(@($s.Services).Count) services"
+    Write-Ok "$(@($s.Services).Count - $left.Services.Count) services"
 
     foreach ($t in @($s.Tasks)) {
         if ($Allow.Tasks -notcontains "$($t.Path)|$($t.Name)") { $rejected++; Write-Bad "rejected task: $($t.Path)$($t.Name)"; continue }
-        Enable-ScheduledTask -TaskPath $t.Path -TaskName $t.Name -ErrorAction SilentlyContinue | Out-Null
+        if (-not (Invoke-CsUndo "$($t.Path)$($t.Name)" { Enable-ScheduledTask -TaskPath $t.Path -TaskName $t.Name -ErrorAction Stop })) { [void]$left.Tasks.Add($t) }
     }
-    Write-Ok "$(@($s.Tasks).Count) scheduled tasks"
+    Write-Ok "$(@($s.Tasks).Count - $left.Tasks.Count) scheduled tasks"
 
     # Removing an exclusion only ever makes Defender stricter, so no allow-list is needed.
     foreach ($d in @($s.Defender)) {
-        if ($d.Type -eq 'Path') { Remove-MpPreference -ExclusionPath $d.Value -ErrorAction SilentlyContinue }
-        else { Remove-MpPreference -ExclusionProcess $d.Value -ErrorAction SilentlyContinue }
+        $ok = Invoke-CsUndo "Defender exclusion $($d.Value)" {
+            if ($d.Type -eq 'Path') { Remove-MpPreference -ExclusionPath $d.Value -ErrorAction Stop }
+            else { Remove-MpPreference -ExclusionProcess $d.Value -ErrorAction Stop }
+        }
+        if (-not $ok) { [void]$left.Defender.Add($d) }
     }
 
     if ($s.PSObject.Properties['NicProps']) {
         $np = @($s.NicProps); [array]::Reverse($np)
         foreach ($n in $np) {
             if ($P.NicProperties.Keys -notcontains $n.Keyword -or "$($n.Value)" -notmatch '^-?\d{1,6}$') { $rejected++; continue }
-            Set-NetAdapterAdvancedProperty -Name (Resolve-CsAdapterName $n) -RegistryKeyword $n.Keyword -RegistryValue "$($n.Value)" -NoRestart -ErrorAction SilentlyContinue
+            $ok = Invoke-CsUndo "$($n.Adapter) $($n.Keyword)" { Set-NetAdapterAdvancedProperty -Name (Resolve-CsAdapterName $n) -RegistryKeyword $n.Keyword -RegistryValue "$($n.Value)" -NoRestart -ErrorAction Stop }
+            if (-not $ok) { $left.NicProps.Insert(0, $n) }
         }
-        foreach ($n in @($s.NicPower)) { Set-NetAdapterPowerManagement -Name (Resolve-CsAdapterName $n) -AllowComputerToTurnOffDevice Enabled -NoRestart -ErrorAction SilentlyContinue }
+        foreach ($n in @($s.NicPower)) {
+            $ok = Invoke-CsUndo "$($n.Adapter) power management" { Set-NetAdapterPowerManagement -Name (Resolve-CsAdapterName $n) -AllowComputerToTurnOffDevice Enabled -NoRestart -ErrorAction Stop }
+            if (-not $ok) { [void]$left.NicPower.Add($n) }
+        }
         foreach ($n in @($s.NicBindings)) {
             if ($P.NicBindings -notcontains $n.ComponentID) { $rejected++; continue }
-            Enable-NetAdapterBinding -Name (Resolve-CsAdapterName $n) -ComponentID $n.ComponentID -ErrorAction SilentlyContinue
+            $ok = Invoke-CsUndo "$($n.Adapter) $($n.ComponentID)" { Enable-NetAdapterBinding -Name (Resolve-CsAdapterName $n) -ComponentID $n.ComponentID -ErrorAction Stop }
+            if (-not $ok) { [void]$left.NicBindings.Add($n) }
         }
-        foreach ($q in @($s.QosPolicies)) { if ($q -eq $script:QosName) { Remove-NetQosPolicy -Name $q -Confirm:$false -ErrorAction SilentlyContinue } }
-        Write-Ok "$(@($s.NicProps).Count + @($s.NicPower).Count + @($s.NicBindings).Count + @($s.QosPolicies).Count) network settings"
+        foreach ($q in @($s.QosPolicies)) {
+            if ($q -ne $script:QosName) { continue }
+            if (-not (Invoke-CsUndo "QoS policy $q" { Remove-NetQosPolicy -Name $q -Confirm:$false -ErrorAction Stop })) { [void]$left.QosPolicies.Add($q) }
+        }
+        $total = @($s.NicProps).Count + @($s.NicPower).Count + @($s.NicBindings).Count + @($s.QosPolicies).Count
+        Write-Ok "$($total - $left.NicProps.Count - $left.NicPower.Count - $left.NicBindings.Count - $left.QosPolicies.Count) network settings"
     }
 
     if (@($s.AppxRemoved).Count) {
         Write-Bad ('Removed apps are not restored. Reinstall the ones you want from Microsoft Store: ' + (@($s.AppxRemoved) -join ', '))
     }
     if ($rejected) { Write-Bad "$rejected entries were rejected. The backup may have been edited." }
+    $failed = 0
+    foreach ($k in 'Registry', 'Services', 'Tasks', 'Defender', 'NicProps', 'NicPower', 'NicBindings', 'QosPolicies') { $failed += $left.$k.Count }
+    if ($failed) { Write-Bad "$failed entries could not be restored."; $left }
 }
 
 function Invoke-CsRestore {
@@ -591,14 +625,22 @@ function Invoke-CsRestore {
     $allow = Get-CsRestoreAllowList $p
     $done = Join-Path $script:BackupDir 'restored'
     if (-not (Test-Path $done)) { New-Item -ItemType Directory -Path $done | Out-Null }
-    $n = 0
+    $n = 0; $kept = 0
     foreach ($f in $files) {
         if (-not (Test-CsTrustedFile $f.FullName)) { Write-Bad "Skipped $($f.Name): not owned by Administrators or SYSTEM"; continue }
-        Restore-CsBackup $f.FullName $allow $p
-        Move-Item $f.FullName $done -Force
+        $left = Restore-CsBackup $f.FullName $allow $p
+        if ($left) {
+            # Archive the original and keep only what failed: retrying entries that already worked
+            # could overwrite the older values that the next backups put back.
+            Copy-Item $f.FullName (Join-Path $done $f.Name) -Force
+            $left.File = $f.FullName
+            Save-CsState $left
+            $kept++
+        } else { Move-Item $f.FullName $done -Force }
         $n++
     }
     Write-Host "`n  Restored $n run(s). Reboot to finish." -ForegroundColor Green
+    if ($kept) { Write-Bad "$kept run(s) have entries marked [!] that could not be restored. They are kept: reboot, then run Restore again." }
 }
 
 # Feature files (src\CSFPSOS.<Feature>.ps1) are dot-sourced into module scope, so they can use

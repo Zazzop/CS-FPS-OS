@@ -205,6 +205,7 @@ Menu → **[9] Restore**. It undoes every run, newest first, and puts back each:
 
 Each run writes `C:\ProgramData\CS-FPS-OS\backup-<time>.json`, and a System Restore point is created before it.
 Restored backups move to `C:\ProgramData\CS-FPS-OS\restored\`.
+Entries that Windows refuses to restore stay in the backup, so you can run Restore again.
 Restore checks every backup before using it: see [Security](#-security).
 
 **Removed apps are not restored.** Reinstall the ones you want from Microsoft Store.

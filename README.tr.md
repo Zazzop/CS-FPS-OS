@@ -207,6 +207,7 @@ Menü → **[9] Restore**. Tüm çalıştırmalar en yeniden başlayarak geri al
 
 Her çalıştırma `C:\ProgramData\CS-FPS-OS\backup-<zaman>.json` dosyasına yedek yazar. Ayrıca öncesinde bir Sistem Geri Yükleme noktası oluşturulur.
 Geri yüklenen yedekler `C:\ProgramData\CS-FPS-OS\restored\` klasörüne taşınır.
+Windows'un geri almayı reddettiği kayıtlar yedekte kalır; Restore'u yeniden çalıştırabilirsin.
 Restore her yedeği kullanmadan önce denetler; ayrıntı için [Güvenlik](#-güvenlik) bölümüne bak.
 
 **Kaldırılan uygulamalar geri gelmez.** İstediklerini Microsoft Store'dan yeniden kurabilirsin.

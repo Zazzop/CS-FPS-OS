@@ -154,6 +154,20 @@ Describe 'Engine' {
             { Invoke-CsRun -Steps CS2 } | Should -Throw '*Administrator*'
             Should -Invoke Step-CS2 -ModuleName CSFPSOS -Times 0 -Exactly
         }
+        It 'saves the backup even when a step fails halfway' {
+            Mock Test-CsAdmin -ModuleName CSFPSOS { $true }
+            Mock Get-CsUserMismatch -ModuleName CSFPSOS { $null }
+            Mock Initialize-CsBackupDir -ModuleName CSFPSOS { }
+            Mock Start-Transcript -ModuleName CSFPSOS { }
+            Mock Stop-Transcript -ModuleName CSFPSOS { }
+            Mock Enable-ComputerRestore -ModuleName CSFPSOS { throw 'not in a test' }
+            Mock Checkpoint-Computer -ModuleName CSFPSOS { }
+            Mock Set-CsRegValue -ModuleName CSFPSOS { $false }
+            Mock Save-CsState -ModuleName CSFPSOS { }
+            Mock Step-CS2 -ModuleName CSFPSOS { throw 'step failed' }
+            { Invoke-CsRun -Steps CS2 } | Should -Throw '*step failed*'
+            Should -Invoke Save-CsState -ModuleName CSFPSOS -Times 1 -Exactly
+        }
     }
 
     Context 'Invoke-CsRestore' {
@@ -190,6 +204,17 @@ Describe 'Engine' {
         It 'does nothing when there is no backup' {
             { Invoke-CsRestore } | Should -Not -Throw
             $script:restored.Count | Should -Be 0
+        }
+        It 'keeps the entries that failed, so Restore can be run again' {
+            $f = Join-Path $script:backupDir 'backup-20260101-000000.json'
+            Set-Content $f '{}'
+            New-Item -ItemType Directory (Join-Path $script:backupDir 'restored') | Out-Null
+            Mock Restore-CsBackup -ModuleName CSFPSOS { [pscustomobject]@{ File = ''; Services = @([pscustomobject]@{ Name = 'Left' }) } }
+            Mock Save-CsState -ModuleName CSFPSOS { }
+            Invoke-CsRestore
+            Should -Invoke Move-Item -ModuleName CSFPSOS -Times 0 -Exactly
+            Should -Invoke Save-CsState -ModuleName CSFPSOS -Times 1 -Exactly -ParameterFilter { $State.File -eq $f -and $State.Services[0].Name -eq 'Left' }
+            Join-Path $script:backupDir 'restored\backup-20260101-000000.json' | Should -Exist
         }
         It 'skips a backup with an untrusted owner and leaves it in place' {
             Set-Content (Join-Path $script:backupDir 'backup-20260101-000000.json') '{}'
@@ -245,6 +270,25 @@ Describe 'Engine' {
             Should -Invoke Set-NetAdapterAdvancedProperty -ModuleName CSFPSOS -Times 1 -Exactly
             Should -Invoke Set-NetAdapterAdvancedProperty -ModuleName CSFPSOS -Times 1 -Exactly -ParameterFilter { $RegistryKeyword -eq '*RSS' }
             Should -Invoke Enable-NetAdapterBinding -ModuleName CSFPSOS -Times 1 -Exactly
+        }
+        It 'returns only the entries that Windows refused' {
+            Mock Set-ItemProperty -ModuleName CSFPSOS { throw 'Access denied' }
+            Mock New-ItemProperty -ModuleName CSFPSOS { }
+            $left = Invoke-RestoreBackup @{
+                Registry = @{ Path = 'HKLM:\SOFTWARE\CsFpsOsTest'; Name = 'Sample'; Existed = $true; Kind = 'DWord'; Value = 1 }
+                Services = @{ Name = 'CsFpsOsTestSvc'; Start = 3; UserTemplate = $false; UserServiceFlags = $null }
+            }
+            @($left.Registry).Count | Should -Be 0
+            @($left.Services).Count | Should -Be 1
+            $left.Services[0].Start | Should -Be 3
+        }
+        It 'does not keep entries whose service or adapter is gone' {
+            Mock Test-Path -ModuleName CSFPSOS { $false }
+            Mock Set-NetAdapterAdvancedProperty -ModuleName CSFPSOS { Write-Error 'No adapter' -Category ObjectNotFound -ErrorAction Stop }
+            Invoke-RestoreBackup @{
+                Services = @{ Name = 'CsFpsOsTestSvc'; Start = 3; UserTemplate = $false; UserServiceFlags = $null }
+                NicProps = @{ Adapter = 'a'; Guid = ''; Keyword = '*RSS'; Value = '0' }
+            } | Should -BeNullOrEmpty
         }
         It 'removes only its own QoS policy' {
             Invoke-RestoreBackup @{ QosPolicies = @('Company VoIP', 'CS-FPS-OS CS2') }
