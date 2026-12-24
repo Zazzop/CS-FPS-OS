@@ -32,6 +32,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 
 $menu = @(
     @{ Key = '1'; Script = 'Audit';    Text = 'Audit         process count, RAM, hardware, network, FACEIT readiness (read-only)' }
+    @{ Key = 'H'; Script = 'Audit';    Text = 'Audit report  same, and saves it to the Desktop as HTML + JSON'; Args = @{ Html = $true; Json = $true } }
     @{ Key = 'P'; Script = 'All';      Text = 'Preview ALL   show every change Apply ALL would make (changes nothing)'; Args = @{ Preview = $true } }
     @{ Key = '2'; Script = 'All';      Text = 'Apply ALL     every step below (3-8)'; Confirm = $true }
     @{ Key = '3'; Script = 'Services'; Text = 'Services      disable ~100 unneeded services (hardware-aware)'; Confirm = $true }

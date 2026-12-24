@@ -601,81 +601,8 @@ function Invoke-CsRestore {
     Write-Host "`n  Restored $n run(s). Reboot to finish." -ForegroundColor Green
 }
 
-# ---------------------------------------------------------------- audit (read-only)
-function Get-CsAudit {
-    [CmdletBinding()] param()
-    $script:HwCache = @{}
-    $os = Get-CimInstance Win32_OperatingSystem
-    $procs = @(Get-Process)
-    $usedGB = [math]::Round(($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) / 1MB, 2)
-    $totalGB = [math]::Round($os.TotalVisibleMemorySize / 1MB, 2)
-
-    Write-Step 'System'
-    Write-Host ("  Processes: {0}   svchost: {1}   running services: {2}" -f $procs.Count,
-        @($procs | Where-Object Name -eq 'svchost').Count, @(Get-Service | Where-Object Status -eq 'Running').Count)
-    Write-Host "  RAM in use: $usedGB GB of $totalGB GB"
-    Write-Host '  Largest processes:'
-    $procs | Sort-Object WorkingSet64 -Descending | Select-Object -First 12 | ForEach-Object {
-        Write-Host ("    {0,-32} {1,7:N0} MB" -f $_.Name, ($_.WorkingSet64 / 1MB))
-    }
-    $other = Get-CsUserMismatch
-    if ($other) { Write-Bad "Signed-in user is $other; this window runs as another account (per-user settings would go there)." }
-
-    Write-Step 'Hardware detected (decides which service groups stay on)'
-    foreach ($k in 'Printer', 'Bluetooth', 'Wifi', 'Laptop', 'Touch', 'XboxPad', 'Hdd', 'Domain') {
-        Write-Host ("  {0,-10} {1}" -f $k, $(if (Test-CsHardware $k) { 'yes' } else { 'no' }))
-    }
-
-    Write-Step 'Network adapters'
-    $keys = @((Get-CsProfile).NicProperties.Keys)
-    foreach ($a in Get-CsPhysicalAdapters) {
-        Write-Host ("  {0} - {1} [{2}, {3}]" -f $a.Name, $a.InterfaceDescription, $a.Status, $a.LinkSpeed)
-        foreach ($pr in @(Get-NetAdapterAdvancedProperty -Name $a.Name -ErrorAction SilentlyContinue | Where-Object { $keys -contains $_.RegistryKeyword })) {
-            Write-Host ("    {0,-38} {1}" -f $pr.DisplayName, $pr.DisplayValue) -ForegroundColor DarkGray
-        }
-    }
-
-    Write-Step 'FACEIT readiness'
-    $ok = $true
-    $cv = Get-Item 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-    $build = [int]$cv.GetValue('CurrentBuildNumber')
-    if ($build -ge 22000) { Write-Host "  [+] Windows 11 build $build.$($cv.GetValue('UBR')) ($($cv.GetValue('DisplayVersion')))" -ForegroundColor Green }
-    else { Write-Bad "Windows build ${build}: FACEIT requires Windows 11"; $ok = $false }
-    $branch = Get-CsRegValue 'HKLM:\SOFTWARE\Microsoft\WindowsSelfHost\UI\Selection' 'UIBranch'
-    if ($branch) { Write-Bad "Enrolled in Windows Insider '$branch': FACEIT does not support Insider builds"; $ok = $false }
-    if (-not (Test-CsAdmin)) { Write-Skip 'Not elevated: Secure Boot, TPM and bcdedit checks need administrator rights' }
-    else {
-        try { if (Confirm-SecureBootUEFI -ErrorAction Stop) { Write-Host '  [+] Secure Boot on' -ForegroundColor Green } else { Write-Bad 'Secure Boot off'; $ok = $false } }
-        catch { Write-Bad 'Secure Boot unsupported (Legacy/CSM boot?)'; $ok = $false }
-        try {
-            $tpm = Get-Tpm -ErrorAction Stop
-            if ($tpm.TpmPresent -and $tpm.TpmReady) { Write-Host '  [+] TPM 2.0 ready' -ForegroundColor Green } else { Write-Bad 'TPM not ready'; $ok = $false }
-        } catch { Write-Bad 'TPM state unknown' }
-        $bcd = (bcdedit /enum '{current}' 2>$null) -join "`n"
-        foreach ($flag in 'testsigning', 'nointegritychecks', 'debug') {
-            $m = [regex]::Match($bcd, "(?im)^$flag\s+(\S+)")
-            if ($m.Success -and -not (Test-CsMatch $m.Groups[1].Value '^(No|Hay|Off|Nein|Non|Nee|Nie)')) { Write-Bad "bcdedit $flag is on: FACEIT will refuse to start"; $ok = $false }
-        }
-        $nx = [regex]::Match($bcd, '(?im)^nx\s+(\S+)')
-        if ($nx.Success -and (Test-CsMatch $nx.Groups[1].Value 'AlwaysOff')) { Write-Bad 'DEP (nx) AlwaysOff: FACEIT will refuse'; $ok = $false }
-        $hv = [regex]::Match($bcd, '(?im)^hypervisorlaunchtype\s+(\S+)')
-        if ($hv.Success -and (Test-CsMatch $hv.Groups[1].Value '^Off')) { Write-Bad 'hypervisorlaunchtype Off: VBS cannot run'; $ok = $false }
-    }
-    $dg = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction SilentlyContinue
-    if ($dg) {
-        if ($dg.VirtualizationBasedSecurityStatus -eq 2) { Write-Host '  [+] VBS running' -ForegroundColor Green } else { Write-Bad 'VBS not running (needed at higher Elo)' }
-        if (@($dg.SecurityServicesRunning) -contains 2) { Write-Host '  [+] Memory Integrity (HVCI) on' -ForegroundColor Green } else { Write-Bad 'Memory Integrity off (FACEIT may ask for it)' }
-    }
-    foreach ($svc in 'FACEIT', 'wuauserv', 'CryptSvc', 'W32Time', 'Winmgmt', 'BFE') {
-        $s = Get-Service -Name $svc -ErrorAction SilentlyContinue
-        if (-not $s) { if ($svc -eq 'FACEIT') { Write-Skip 'FACEIT AC not installed' }; continue }
-        if ($s.StartType -eq 'Disabled') { Write-Bad "$svc is Disabled: set it back to Manual"; $ok = $false } else { Write-Host "  [+] $svc $($s.StartType)" -ForegroundColor Green }
-    }
-    if ($ok) { Write-Host "`n  FACEIT checks passed." -ForegroundColor Green } else { Write-Host "`n  Fix the items marked [!] before queueing on FACEIT." -ForegroundColor Yellow }
-}
-
 # Feature files (src\CSFPSOS.<Feature>.ps1) are dot-sourced into module scope, so they can use
 # every helper above. Each one owns one feature; the engine above wires them in.
 foreach ($feature in @(Get-ChildItem (Join-Path $PSScriptRoot 'CSFPSOS.*.ps1') -ErrorAction SilentlyContinue | Sort-Object Name)) { . $feature.FullName }
 
-Export-ModuleMember -Function Get-CsProfile, Test-CsAdmin, Test-CsHardware, Invoke-CsRun, Invoke-CsRestore, Get-CsAudit, Get-CsGpus, Get-CsGpuState, Show-CsGpuReport, Get-CsCs2Exe, Get-CsSteamLibraries
+Export-ModuleMember -Function Get-CsProfile, Test-CsAdmin, Test-CsHardware, Invoke-CsRun, Invoke-CsRestore, Get-CsAudit, Get-CsAuditData, Show-CsAudit, Export-CsAuditHtml, Export-CsAuditJson, Compare-CsAudit, Get-CsGpus, Get-CsGpuState, Show-CsGpuReport, Get-CsCs2Exe, Get-CsSteamLibraries
