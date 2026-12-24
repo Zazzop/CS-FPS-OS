@@ -3,6 +3,22 @@
 #   * Never touch anything in Protected: FACEIT / Steam / boot / logon / audio / network / update / VBS.
 #   * No bcdedit, no hypervisor, no Secure Boot / TPM / HVCI / DEP / mitigation changes. FACEIT checks all of them.
 @{
+    # Written into audit reports.
+    Version = '1.2.0'
+
+    # Last day of security updates per Windows 11 build (Audit warns after it). Source:
+    # https://learn.microsoft.com/windows/release-health/supported-versions-windows-client
+    # HomePro: Home, Pro, Pro Education, Pro for Workstations. Enterprise: Enterprise, Education, IoT Enterprise.
+    WindowsSupport = @(
+        @{ Build = 22000; Version = '21H2'; HomePro = '2023-10-10'; Enterprise = '2024-10-08' }
+        @{ Build = 22621; Version = '22H2'; HomePro = '2024-10-08'; Enterprise = '2025-10-14' }
+        @{ Build = 22631; Version = '23H2'; HomePro = '2025-11-11'; Enterprise = '2026-11-10' }
+        @{ Build = 26100; Version = '24H2'; HomePro = '2026-10-13'; Enterprise = '2027-10-12' }
+        @{ Build = 26200; Version = '25H2'; HomePro = '2027-10-12'; Enterprise = '2028-10-10' }
+        @{ Build = 28000; Version = '26H1'; HomePro = '2028-03-14'; Enterprise = '2029-03-13' }
+        @{ Build = 26300; Version = '26H2'; HomePro = '2028-10-10'; Enterprise = '2029-10-09' }
+    )
+
     # Services that must keep their default start type. Disabling any of these breaks
     # FACEIT AC, Steam/VAC, boot, logon, audio, network, Windows Update or Core Isolation.
     Protected = @(

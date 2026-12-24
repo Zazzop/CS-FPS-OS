@@ -48,6 +48,7 @@ Ya da ZIP'i [Releases](https://github.com/Zazzop/CS-FPS-OS/releases/latest) sayf
 
 ```
 [1] Audit         işlem sayısı, RAM, donanım, ağ, FACEIT uygunluğu (salt okunur)
+[H] Audit report  aynısı; ayrıca masaüstüne HTML + JSON olarak kaydeder
 [P] Preview ALL   Apply ALL'ın yapacağı her değişikliği göster (hiçbir şeyi değiştirmez)
 [2] Apply ALL     aşağıdaki tüm adımlar (3-8)
 [3] Services      gereksiz ~100 servisi kapat (donanıma göre)
@@ -64,6 +65,21 @@ Her menü seçeneği [`scripts/`](scripts) klasöründeki bir betiği çalışt�
 **Sıra:** Audit → **Preview ALL** → Apply ALL (ya da istediğin adımlar) → **yeniden başlat** → Audit.
 
 Her betik `-Preview` seçeneğini de kabul eder. Aynı algılamayı çalıştırır ve yapacağı her değişikliği listeler, ama hiçbir şey yazmaz.
+
+### Audit raporu
+
+Audit hiçbir şeyi değiştirmez. Sonucu dosyaya kaydedebilir ve iki sonucu karşılaştırabilir:
+
+```powershell
+.\scripts\Audit.ps1 -Html -Json                    # masaüstüne kaydeder; başka yer için -OutputFolder <klasör>
+.\scripts\Audit.ps1 -Compare before.json           # before.json ile bilgisayarın şu anki hâli
+.\scripts\Audit.ps1 -Compare before.json -With after.json
+```
+
+- Karşılaştırma, arka plan yükünü (işlem, servis, RAM) ve değişen kontrolleri gösterir. FPS ölçmez.
+- Monitör en yüksek yenileme hızında çalışmıyorsa, Oyun Modu kapalıysa ya da Windows sürümün artık güvenlik güncellemesi almıyorsa Audit uyarır ([Microsoft'un destek tarihleri](https://learn.microsoft.com/windows/release-health/supported-versions-windows-client)).
+- Dosyalarda bilgisayar adı, kullanıcı adı veya adres yer almaz. İşlem ve ağ bağdaştırıcısı adları vardır; paylaşmadan önce göz at.
+- Yönetici olarak çalıştır. Yoksa Secure Boot, TPM ve önyükleme ayarları atlanır.
 
 ## 🔪 Neleri kaldırır
 
@@ -185,7 +201,8 @@ Restore her yedeği kullanmadan önce denetler; ayrıntı için [Güvenlik](#-g�
 | Betik | Ne yapar |
 |---|---|
 | `CS-FPS-OS.ps1` | Menü (yönetici iznini kendisi ister) |
-| `scripts\Audit.ps1` | Salt okunur rapor |
+| `scripts\Audit.ps1 [-Html] [-Json] [-OutputFolder <klasör>]` | Salt okunur rapor |
+| `scripts\Audit.ps1 -Compare <before.json> [-With <after.json>]` | İki raporu karşılaştırır |
 | `scripts\All.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-DefenderExclusion] [-SkipApps] [-Preview]` | Tüm adımlar |
 | `scripts\Services.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter]` | Servisler |
 | `scripts\Tweaks.ps1` | Kayıt defteri ayarları |
