@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 (not released yet)
+## 1.2.0 (2026-12-24)
 
 ### If you used version 1.1.0 or older
 Run `scripts\Restore.ps1 -Retired` (or **[R]** in the menu). It undoes only what this version no longer changes, above all the disabled Edge and WebView2 updaters. A full Restore still undoes everything.

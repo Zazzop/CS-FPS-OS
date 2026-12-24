@@ -44,7 +44,7 @@ if ((Get-FileHash $z -Algorithm SHA256).Hash -ne $sha) { Remove-Item $z; throw '
 Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS-OS.ps1"
 ```
 
-> **Bu sayfa güncel kodu anlatır.** v1.1.0 sürümü daha eskidir: varsayılan/Extended ayrımı yoktur ve [Artık değiştirilmeyenler](#artık-değiştirilmeyenler) bölümündeki her şeyi hâlâ uygular. Ayrıntı için [değişiklik günlüğüne](CHANGELOG.md) bak.
+Yenilikler için [değişiklik günlüğüne](CHANGELOG.md) bak. **v1.1.0 ya da daha eski bir sürümden mi geliyorsun?** Önce [Artık değiştirilmeyenler](#artık-değiştirilmeyenler) bölümünü oku.
 
 Komut sabit bir sürümü indirir. Dosyanın SHA-256 değeri eşleşmezse çalıştırmayı reddeder ([sürüm notları](https://github.com/Zazzop/CS-FPS-OS/releases/latest)).
 

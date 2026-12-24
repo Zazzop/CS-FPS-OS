@@ -44,7 +44,7 @@ if ((Get-FileHash $z -Algorithm SHA256).Hash -ne $sha) { Remove-Item $z; throw '
 Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS-OS.ps1"
 ```
 
-> **This page describes the current code.** Release v1.1.0 is older: it has no Default/Extended split and still applies everything listed under [No longer changed](#no-longer-changed). See the [changelog](CHANGELOG.md).
+What is new: see the [changelog](CHANGELOG.md). **Coming from v1.1.0 or older?** Read [No longer changed](#no-longer-changed) first.
 
 The command installs a pinned release and refuses to run it if the SHA-256 does not match ([release notes](https://github.com/Zazzop/CS-FPS-OS/releases/latest)).
 
