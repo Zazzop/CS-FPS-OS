@@ -56,6 +56,7 @@ Ya da ZIP'i [Releases](https://github.com/Zazzop/CS-FPS-OS/releases/latest) sayf
 [6] Network       adaptör gecikme ayarları, NetBIOS/keşif kapalı, CS2 için DSCP
 [7] CS2           tam ekran iyileştirmeleri kapalı, yüksek performanslı GPU
 [8] Apps          OneDrive + ~50 hazır uygulamayı kaldır (GERİ ALINAMAZ)
+[G] GPU           destekleniyorsa donanım hızlandırmalı GPU zamanlamasını aç (isteğe bağlı, yeniden başlatma ister)
 [9] Restore       CS-FPS-OS'un yaptığı her şeyi geri al (kaldırılan uygulamalar hariç)
 ```
 
@@ -130,6 +131,18 @@ Değiştirilmeyenler: TCP auto-tuning, Nagle/`TcpNoDelay` ve alım tamponları. 
 - Delivery Optimization P2P kapanır.
 - **Güç planına dokunulmaz.** Kendi planını ya da üreticinin planını kullanmaya devam edersin.
 
+## 🖥️ Ekran kartı
+
+Ekran kartı PCI üretici kimliğinden tanınır (NVIDIA, AMD, Intel). İki ekran kartlı laptoplar da desteklenir.
+Bu adım varsayılan olarak **yalnızca rapor verir**: ekran kartı, sürücüsü ve aşağıdaki ayarların durumu. Apply ALL hiçbir ekran kartı ayarını değiştirmez.
+
+| Ayar | CS-FPS-OS ne yapar | Neden |
+|---|---|---|
+| Donanım hızlandırmalı GPU zamanlaması (HAGS) | İsteğe bağlı: menüde **[G]** ya da `-Hags`. Yalnızca ekran kartı ve sürücü desteklediğini bildirirse açılır. Yeniden başlatma ister, Restore geri alır. | [Microsoft](https://devblogs.microsoft.com/directx/hardware-accelerated-gpu-scheduling/) belirgin bir fark beklenmemesi gerektiğini söylüyor. Kendi bilgisayarında dene ve ölç. |
+| Multiplane overlay (MPO) | Daha önce kapatılmışsa bildirir, asla değiştirmez | Kapatmak ekran titremesine karşı bir geçici çözümdür, FPS ayarı değildir |
+
+Değiştirilmeyenler: ekran kartı sürücüsü, sürücü paneli ayarları, sürücü zaman aşımı (TDR) ve "Pencereli oyunlar için iyileştirmeler". Sonuncusu pencerede çalışan DirectX 10/11 oyunları içindir; Windows Ayarları'ndan açabilirsin.
+
 ## 🛡️ Asla dokunmadıkları (FACEIT bunları kontrol eder)
 
 | Korunan | Neden |
@@ -161,6 +174,8 @@ Değiştirilmeyenler: TCP auto-tuning, Nagle/`TcpNoDelay` ve alım tamponları. 
 | TCP auto-tuning kapatmak | İndirmeler yavaşlar, oyuna faydası yok |
 | `Win32PrioritySeparation = 0x26` | Zaten varsayılan değer |
 | MMCSS "GPU Priority = 8" | Belgelere göre kullanılmıyor |
+| "FPS için" MPO kapatmak | Titremeye karşı geçici çözümdür. Ölçülmüş bir FPS kazancı bulamadık |
+| HAGS ile büyük FPS artışı | Microsoft belirgin bir fark beklemiyor, bu yüzden burada isteğe bağlı |
 | "FPS için" VBS/HVCI kapatmak | FACEIT oynatmaz |
 
 ## ↩️ Geri alma
@@ -186,12 +201,13 @@ Restore her yedeği kullanmadan önce denetler; ayrıntı için [Güvenlik](#-g�
 |---|---|
 | `CS-FPS-OS.ps1` | Menü (yönetici iznini kendisi ister) |
 | `scripts\Audit.ps1` | Salt okunur rapor |
-| `scripts\All.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-DefenderExclusion] [-SkipApps] [-Preview]` | Tüm adımlar |
+| `scripts\All.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-DefenderExclusion] [-Hags] [-SkipApps] [-Preview]` | Tüm adımlar |
 | `scripts\Services.ps1 [-KeepWifi] [-KeepBluetooth] [-KeepPrinter]` | Servisler |
 | `scripts\Tweaks.ps1` | Kayıt defteri ayarları |
 | `scripts\Tasks.ps1` | Zamanlanmış görevler + başlangıç uygulamaları |
 | `scripts\Network.ps1` | Ağ adaptörleri |
 | `scripts\CS2.ps1 [-DefenderExclusion]` | cs2.exe ayarları; isteğe bağlı Defender istisnası |
+| `scripts\GPU.ps1 [-Hags]` | Ekran kartı raporu; isteğe bağlı GPU zamanlaması |
 | `scripts\Apps.ps1 [-KeepOneDrive]` | Uygulama kaldırma |
 | `scripts\Restore.ps1 [-BackupFile <yol>]` | Geri alma |
 
