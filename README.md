@@ -65,6 +65,8 @@ Or download the ZIP from [Releases](https://github.com/Zazzop/CS-FPS-OS/releases
 [G] GPU           turn on hardware-accelerated GPU scheduling if supported (optional, reboot)
 [M] Merge svchost fewer svchost.exe in Task Manager, nothing else (less isolation, no FPS, restart; not in v1.2.0)
 [8] Apps          remove ~30 built-in apps (NOT undoable)
+[C] Clean         temp files older than a day, DNS cache (NOT undoable; not in v1.2.0)
+[F] Fresh shaders same, plus the shader caches (stutters MORE at first; not in v1.2.0)
 [9] Restore       undo everything CS-FPS-OS changed (except removed apps)
 [R] Restore old   undo only what older versions changed and this one no longer does
 [E] Extended set  on/off: adds changes that are unproven or cost a feature
@@ -238,6 +240,20 @@ FACEIT AC checks most of these, and Windows needs the rest. `tests/Static.Tests.
 | Process Lasso, CPU affinity | CS2 places its own threads. A CS2 developer [asked players not to use it](https://cybersport.metaratings.ru/news/razrabotchik-cs2-prosit-igrokov-ne-ispolzovat-programmu-process-lasso-386276/) |
 | Disabling VBS/HVCI "for FPS" | About 2-3 % average FPS in the two CS2 tests from 2026 we found, less security, and FACEIT can stop letting you play |
 
+## 🧹 Clean
+
+`scripts\Clean.ps1` (**[C]**) deletes temp files older than a day and empties the DNS cache. It is never part of Apply ALL, and `-Preview` shows how much it would free.
+
+`scripts\Clean.ps1 -Shaders` (**[F]**) also empties the shader caches of NVIDIA, AMD, Intel, Windows and CS2.
+
+| | When it helps | What it does not do |
+|---|---|---|
+| Temp files | The Windows drive is nearly full | No FPS on a drive with free space |
+| DNS cache | A site or server moved and is not found | It does not lower the ping: a match does not use DNS |
+| Shader caches | Constant stutter after a new graphics driver, broken textures, crashes | **Not a routine cleanup.** The cache prevents stutter. Without it CS2 and every other game stutter more until the shaders are compiled again, so play a few maps before a ranked match |
+
+Files in use stay, and links are never followed. If the cache runs full often, set *Shader Cache Size* in the NVIDIA Control Panel to 10 GB or more.
+
 ## ↩️ Undo
 
 Menu → **[9] Restore**. It undoes every run, newest first, and puts back each:
@@ -288,6 +304,7 @@ It shows processes, running services, RAM, CPU load, context switches, interrupt
 | `scripts\Svchost.ps1` | svchost grouping only (also part of `-Extended`) |
 | `scripts\GPU.ps1 [-Hags]` | GPU report; optional GPU scheduling |
 | `scripts\Apps.ps1 [-Extended] [-KeepOneDrive]` | App removal |
+| `scripts\Clean.ps1 [-Shaders]` | Temp files and DNS cache; optional shader caches |
 | `scripts\Restore.ps1 [-Retired] [-BackupFile <path>]` | Undo |
 
 Run any of them from an elevated `powershell -ExecutionPolicy Bypass -File ...`. Every step script also accepts `-Preview`, which works without admin rights. Exit code 1 means that a change failed; the `[!]` lines say which.

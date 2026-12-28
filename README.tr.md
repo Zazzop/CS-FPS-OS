@@ -65,6 +65,8 @@ Ya da ZIP'i [Releases](https://github.com/Zazzop/CS-FPS-OS/releases/latest) sayf
 [G] GPU           destekleniyorsa donanım hızlandırmalı GPU zamanlamasını aç (isteğe bağlı, yeniden başlatma ister)
 [M] Merge svchost Görev Yöneticisi'nde daha az svchost.exe, başka hiçbir şey (daha az yalıtım, FPS yok, yeniden başlatma; v1.2.0'da yok)
 [8] Apps          ~30 hazır uygulamayı kaldır (GERİ ALINAMAZ)
+[C] Clean         bir günden eski geçici dosyalar, DNS önbelleği (GERİ ALINAMAZ; v1.2.0'da yok)
+[F] Fresh shaders aynısı, artı shader önbellekleri (ilk başta DAHA ÇOK takılır; v1.2.0'da yok)
 [9] Restore       CS-FPS-OS'un yaptığı her şeyi geri al (kaldırılan uygulamalar hariç)
 [R] Restore old   yalnızca eski sürümlerin değiştirip bu sürümün artık değiştirmediklerini geri al
 [E] Extended set  aç/kapat: kanıtlanmamış ya da bir özelliğe mal olan değişiklikleri de ekler
@@ -241,6 +243,20 @@ FACEIT AC bunların çoğunu denetler, kalanı da Windows'a gerekir.
 | Process Lasso, CPU affinity | CS2 iş parçacıklarını kendisi yerleştirir. Bir CS2 geliştiricisi [bu programı kullanmamalarını istedi](https://cybersport.metaratings.ru/news/razrabotchik-cs2-prosit-igrokov-ne-ispolzovat-programmu-process-lasso-386276/) |
 | "FPS için" VBS/HVCI kapatmak | Bulduğumuz iki 2026 CS2 testinde ortalama FPS'te yaklaşık %2-3; karşılığında daha az güvenlik, ayrıca FACEIT oynatmayabilir |
 
+## 🧹 Temizlik
+
+`scripts\Clean.ps1` (**[C]**) bir günden eski geçici dosyaları siler ve DNS önbelleğini boşaltır. Apply ALL'ın parçası değildir; `-Preview` ne kadar yer açılacağını gösterir.
+
+`scripts\Clean.ps1 -Shaders` (**[F]**) ayrıca NVIDIA, AMD, Intel, Windows ve CS2 shader önbelleklerini boşaltır.
+
+| | Ne zaman işe yarar | Ne yapmaz |
+|---|---|---|
+| Geçici dosyalar | Windows diski dolmak üzereyse | Boş yeri olan diskte FPS kazandırmaz |
+| DNS önbelleği | Adresi değişen bir site ya da sunucu bulunamıyorsa | Ping'i düşürmez: maç sırasında DNS kullanılmaz |
+| Shader önbellekleri | Yeni ekran kartı sürücüsünden sonra sürekli takılma, bozuk doku ya da çökme varsa | **Düzenli yapılacak bir temizlik değildir.** Takılmayı bu önbellek önler. Silinince CS2 ve diğer oyunlar shader'lar yeniden derlenene kadar daha çok takılır; dereceli maçtan önce birkaç harita oyna |
+
+Kullanılan dosyalar kalır, bağlantılar asla izlenmez. Önbellek sık doluyorsa NVIDIA Denetim Masası'nda *Gölgelendirici Önbellek Boyutu*nu 10 GB ya da üstüne ayarla.
+
 ## ↩️ Geri alma
 
 Menü → **[9] Restore**. Tüm çalıştırmalar en yeniden başlayarak geri alınır. Şunlar eski haline döner:
@@ -291,6 +307,7 @@ Restore her yedeği kullanmadan önce denetler; ayrıntı için [Güvenlik](#-g�
 | `scripts\Svchost.ps1` | Yalnızca svchost birleştirme (`-Extended` içinde de var) |
 | `scripts\GPU.ps1 [-Hags]` | Ekran kartı raporu; isteğe bağlı GPU zamanlaması |
 | `scripts\Apps.ps1 [-Extended] [-KeepOneDrive]` | Uygulama kaldırma |
+| `scripts\Clean.ps1 [-Shaders]` | Geçici dosyalar ve DNS önbelleği; isteğe bağlı shader önbellekleri |
 | `scripts\Restore.ps1 [-Retired] [-BackupFile <yol>]` | Geri alma |
 
 Betiklerin her biri yönetici olarak açılmış `powershell -ExecutionPolicy Bypass -File ...` ile tek başına çalıştırılabilir. Her adım betiği `-Preview` da kabul eder; önizleme yönetici izni gerektirmez. Çıkış kodu 1, bir değişikliğin başarısız olduğunu gösterir; hangisi olduğunu `[!]` satırları söyler.

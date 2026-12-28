@@ -17,6 +17,7 @@ Open a [private security advisory](https://github.com/Zazzop/CS-FPS-OS/security/
 | Falling behind on patches | Windows Update, Edge and WebView2 keep updating. Windows Update only avoids restarts during active hours. Versions up to 1.1.0 switched the Edge and WebView2 updaters off: undo that with `scripts\Restore.ps1 -Retired`. FACEIT also refuses unpatched systems. |
 | Weaker isolation between services | Only `-Extended` and `[M]` (`scripts\Svchost.ps1`) group services into shared `svchost.exe` processes, and only `-Extended` switches crash reports off. The default set does neither. |
 | Antivirus blind spots | Defender stays on, and no exclusion is added by default. `-DefenderExclusion` excludes the CS2 folder. Steam libraries are user-writable, so malware could hide there. Use it only if you accept that. |
+| A link planted in a temp or cache folder that leads Clean to other files | Clean only opens fixed folders, never `%TEMP%`, and skips every link. A program already running in your account could still try to swap a folder at the exact moment of deletion. |
 | Settings applied to the wrong account | If the signed-in user differs from the elevated account (for example, a parent typed an admin password), CS-FPS-OS warns you. Per-user settings would go to the admin profile. |
 
 ## What it does not protect against

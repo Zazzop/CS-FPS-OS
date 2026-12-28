@@ -7,6 +7,7 @@
 - Audit shows what the process count is made of (svchost, other Windows, drivers and apps), whether svchost grouping is on, and when it is set but still waits for a restart.
 - Audit looks for what really costs FPS: memory without XMP/EXPO, one memory module, a processor or memory limit in msconfig, hard disks, full drives, old graphics drivers, devices without a driver. Report only.
 - **[N]** or `Audit.ps1 -Connection`: pings router, internet and the three nearest CS2 relays and says where lag starts.
+- **[C]** or `scripts\Clean.ps1`: deletes temp files older than a day and empties the DNS cache. **[F]** or `-Shaders` also empties the shader caches, for use after a new driver or with constant stutter.
 - Audit: IOMMU (DMA protection), which FACEIT asks more and more players for.
 
 ### No longer changed (Restore still undoes them)

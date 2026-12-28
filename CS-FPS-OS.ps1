@@ -45,6 +45,8 @@ $menu = @(
     @{ Key = 'G'; Script = 'GPU';      Text = 'GPU           turn on hardware-accelerated GPU scheduling if supported (optional, reboot)'; Confirm = $true; Args = @{ Hags = $true } }
     @{ Key = 'M'; Script = 'Svchost';  Text = 'Merge svchost fewer svchost.exe in Task Manager, nothing else (less isolation, no FPS, restart)'; Confirm = $true }
     @{ Key = '8'; Script = 'Apps';     Text = 'Apps          remove ~30 built-in apps (NOT undoable)'; Confirm = $true; Hard = $true; Extended = $true }
+    @{ Key = 'C'; Script = 'Clean';    Text = 'Clean         temp files older than a day, DNS cache (NOT undoable)'; Confirm = $true }
+    @{ Key = 'F'; Script = 'Clean';    Text = 'Fresh shaders same, plus the NVIDIA/AMD/Intel/CS2 shader caches: after a new driver, or with constant stutter (stutters MORE at first)'; Confirm = $true; Args = @{ Shaders = $true } }
     @{ Key = '9'; Script = 'Restore';  Text = 'Restore       undo everything CS-FPS-OS changed (except removed apps)'; Confirm = $true }
     @{ Key = 'R'; Script = 'Restore';  Text = 'Restore old   undo only what older versions changed and this one no longer does'; Confirm = $true; Args = @{ Retired = $true } }
 )

@@ -33,6 +33,7 @@ $script:SidSystem   = New-Object System.Security.Principal.SecurityIdentifier 'S
 . (Join-Path $PSScriptRoot 'CSFPSOS.Svchost.ps1')
 . (Join-Path $PSScriptRoot 'CSFPSOS.Checks.ps1')
 . (Join-Path $PSScriptRoot 'CSFPSOS.Connection.ps1')
+. (Join-Path $PSScriptRoot 'CSFPSOS.Clean.ps1')
 
 function Get-CsProfile { Import-PowerShellDataFile (Join-Path $PSScriptRoot 'profile.psd1') }
 
@@ -1107,5 +1108,5 @@ function Show-CsRetiredHint($P) {
 }
 
 Export-ModuleMember -Function Get-CsProfile, Test-CsAdmin, Test-CsHardware, Invoke-CsRun, Invoke-CsRestore,
-    Get-CsAudit, Get-CsAuditData, Show-CsAudit, Export-CsAuditHtml, Export-CsAuditJson, Compare-CsAudit, Test-CsConnection, Save-CsSnapshot, Compare-CsSnapshot,
+    Get-CsAudit, Get-CsAuditData, Show-CsAudit, Export-CsAuditHtml, Export-CsAuditJson, Compare-CsAudit, Test-CsConnection, Invoke-CsClean, Save-CsSnapshot, Compare-CsSnapshot,
     Get-CsGpus, Get-CsGpuState, Show-CsGpuReport, Get-CsCs2Exe, Get-CsSteamLibraries
