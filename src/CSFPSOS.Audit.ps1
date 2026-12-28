@@ -181,6 +181,8 @@ function Get-CsFaceitChecks($P, [bool]$Admin) {
     if ($dg) {
         if ($dg.VirtualizationBasedSecurityStatus -eq 2) { New-CsCheck 'VBS' 'ok' 'running' } else { New-CsCheck 'VBS' 'warn' 'not running: FACEIT requires VBS and IOMMU for more and more players, starting at high Elo' }
         if (@($dg.SecurityServicesRunning) -contains 2) { New-CsCheck 'Memory Integrity (HVCI)' 'ok' 'on' } else { New-CsCheck 'Memory Integrity (HVCI)' 'warn' 'off: turn it on for security. FACEIT may ask for it' }
+        # 3 = DMA protection available (Microsoft: Win32_DeviceGuard). VBS alone also runs without an IOMMU.
+        if (@($dg.AvailableSecurityProperties) -contains 3) { New-CsCheck 'IOMMU (DMA protection)' 'ok' 'available' } else { New-CsCheck 'IOMMU (DMA protection)' 'warn' 'not reported: turn on VT-d / AMD IOMMU in the BIOS. FACEIT requires it for more and more players' }
     }
     foreach ($svc in 'FACEIT', 'wuauserv', 'CryptSvc', 'W32Time', 'Winmgmt', 'BFE') {
         $s = Get-Service -Name $svc -ErrorAction SilentlyContinue
@@ -235,14 +237,18 @@ function Get-CsAuditData {
     $admin = [bool](Test-CsAdmin)
     $os = Get-CimInstance Win32_OperatingSystem
     $procs = @(Get-Process)
+    $mix = try { Get-CsProcessMix @(Get-CimInstance Win32_Process -ErrorAction Stop) } catch { Write-Verbose "Processes not read: $($_.Exception.Message)"; $null }
+    $hosts = try { Measure-CsSvchost (Get-CsSvchostServices) } catch { Write-Verbose "Services not read: $($_.Exception.Message)"; $null }
+    $grouping = Test-CsGroupingSet (Get-CsRegValue $script:SplitKey 'SvcHostSplitThresholdInKB') $os.TotalVisibleMemorySize
     $startup = try { @(Get-CsStartupEntries | Where-Object { -not $_.Off } | ForEach-Object { $_.Name }) } catch { Write-Verbose "Startup apps not read: $($_.Exception.Message)"; @() }
     $adapters = try { @(Get-CsPhysicalAdapters) } catch { Write-Verbose "Adapters not read: $($_.Exception.Message)"; @() }
     $displays = @(try { Get-CsDisplays } catch { Write-Verbose "Displays not read: $($_.Exception.Message)" })
     $faceit = @(Get-CsFaceitChecks $p $admin)
+    $gpus = @(Get-CsAuditGpus)
     $keys = @($p.NicProperties.Keys) + @($p.Extended.NicProperties.Keys)
 
     $hardware = [ordered]@{}
-    foreach ($k in 'Printer', 'Bluetooth', 'Wifi', 'Laptop', 'Touch', 'XboxPad', 'Hdd', 'SmartCard', 'DualCcdX3D', 'Domain') { $hardware[$k] = [bool](Test-CsHardware $k) }
+    foreach ($k in 'Printer', 'Bluetooth', 'Wifi', 'Laptop', 'Touch', 'Hdd', 'DualCcdX3D', 'Domain') { $hardware[$k] = [bool](Test-CsHardware $k) }
 
     [pscustomobject]@{
         Tool          = 'CS-FPS-OS'
@@ -254,6 +260,7 @@ function Get-CsAuditData {
         System        = [pscustomobject]@{
             Processes       = $procs.Count
             Svchost         = @($procs | Where-Object Name -eq 'svchost').Count
+            ProcessMix      = $mix
             RunningServices = @(Get-Service -ErrorAction SilentlyContinue | Where-Object Status -eq 'Running').Count
             RamUsedGB       = [math]::Round(($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) / 1MB, 2)
             RamTotalGB      = [math]::Round($os.TotalVisibleMemorySize / 1MB, 2)
@@ -262,7 +269,7 @@ function Get-CsAuditData {
                 [pscustomobject]@{ Name = $_.Name; MB = [int][math]::Round($_.WorkingSet64 / 1MB) } })
         }
         Hardware      = [pscustomobject]$hardware
-        Gpus          = @(Get-CsAuditGpus)
+        Gpus          = $gpus
         Displays      = $displays
         Startup       = [pscustomobject]@{ Apps = @($startup); StoreApps = @(Get-CsStoreStartup) }
         Network       = @(foreach ($a in $adapters) {
@@ -272,7 +279,7 @@ function Get-CsAuditData {
                     [pscustomobject]@{ Keyword = $_.RegistryKeyword; Name = $_.DisplayName; Value = "$($_.DisplayValue)" } })
             }
         })
-        Settings      = @(Get-CsSettingChecks $displays)
+        Settings      = @(Get-CsSvchostCheck $grouping $hosts) + @(Get-CsPerformanceChecks $gpus $admin) + @(Get-CsSettingChecks $displays)
         Faceit        = $faceit
         Verdict       = $(if (@($faceit | Where-Object Status -eq 'fail').Count) { 'fail' } elseif (-not $admin) { 'incomplete' } else { 'pass' })
     }
@@ -302,6 +309,11 @@ function Show-CsAudit($Data) {
     $s = $Data.System
     Write-Step 'System'
     Write-Host "  Processes: $($s.Processes)   svchost: $($s.Svchost)   running services: $($s.RunningServices)"
+    $mix = Get-CsProp $s 'ProcessMix'
+    if ($mix) {
+        Write-Host "  Of these: $($mix.Svchost) svchost, $($mix.Windows) other Windows, $($mix.Other) drivers and apps$(if ($mix.Unknown) { ", $($mix.Unknown) not readable$(if (-not $Data.Elevated) { ' without administrator rights' })" })"
+        if (@($mix.OtherNames).Count) { Write-Host "    Drivers and apps: $($mix.OtherNames -join ', ')" -ForegroundColor DarkGray }
+    }
     Write-Host "  RAM in use: $($s.RamUsedGB) GB of $($s.RamTotalGB) GB"
     Write-Host '  Largest processes:'
     foreach ($x in $s.TopProcesses) { Write-Host ('    {0,-32} {1,7:N0} MB' -f $x.Name, $x.MB) }
@@ -338,8 +350,10 @@ function Show-CsAudit($Data) {
 function Show-CsAuditPrivate {
     $other = Get-CsUserMismatch
     if ($other) { Write-Bad "Signed-in user is $other; this window runs as another account." }
+    $faulty = @(try { Get-CsFaultyDevices } catch { Write-Verbose $_.Exception.Message })   # @() outside: an empty try gives $null
+    if ($faulty.Count) { Write-Host "  Devices with a missing or faulty driver: $(@($faulty | ForEach-Object { if ($_.FriendlyName) { $_.FriendlyName } else { 'unknown device' } }) -join ', ')" }
     if (-not (Test-CsAdmin)) { return }
-    $ex = try { @((Get-MpPreference -ErrorAction Stop).ExclusionPath | Where-Object { $_ }) } catch { @() }
+    $ex = @(try { (Get-MpPreference -ErrorAction Stop).ExclusionPath | Where-Object { $_ } } catch { Write-Verbose $_.Exception.Message })
     if ($ex.Count) { Write-Host "  Defender skips $($ex.Count) folder(s): $($ex -join ', ')" }
 }
 
@@ -388,6 +402,8 @@ function Export-CsAuditHtml {
     $tiles = foreach ($t in @(@('Processes', $s.Processes), @('svchost.exe', $s.Svchost), @('Running services', $s.RunningServices), @('RAM in use', "$($s.RamUsedGB) / $($s.RamTotalGB) GB"))) {
         "<div><strong>$(ConvertTo-CsHtml $t[1])</strong><span>$(ConvertTo-CsHtml $t[0])</span></div>"
     }
+    $mix = Get-CsProp $s 'ProcessMix'
+    $mixText = if ($mix) { "<p class=""dim"">$(ConvertTo-CsHtml "Processes: $($mix.Svchost) svchost, $($mix.Windows) other Windows, $($mix.Other) drivers and apps, $($mix.Unknown) not readable. Drivers and apps: $($mix.OtherNames -join ', ')")</p>" } else { '' }
     $verdict = if ($Data.Verdict -in 'pass', 'fail') { $Data.Verdict } else { 'incomplete' }
     $procs = @($s.TopProcesses | ForEach-Object { , @($_.Name, "$($_.MB) MB") })
     $hw = @($Data.Hardware.PSObject.Properties | ForEach-Object { , @($_.Name, $(if ($_.Value) { 'yes' } else { 'no' })) })
@@ -447,6 +463,7 @@ th{color:var(--dim);font-weight:600}
 <p class="verdict $verdict">$(ConvertTo-CsHtml (Get-CsVerdictText $Data.Verdict))</p>
 $other
 <div class="tiles">$($tiles -join "`n")</div>
+$mixText
 <h2>FACEIT readiness</h2>
 $(ConvertTo-CsHtmlChecks $Data.Faceit)
 <h2>Settings</h2>

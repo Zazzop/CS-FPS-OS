@@ -16,7 +16,7 @@ Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 
 $script:BackupDir   = Join-Path $env:ProgramData 'CS-FPS-OS'
-$script:AllSteps    = @('Services', 'Tweaks', 'Tasks', 'Network', 'CS2', 'Gpu', 'Apps')
+$script:AllSteps    = @('Services', 'Tweaks', 'Svchost', 'Tasks', 'Network', 'CS2', 'Gpu', 'Apps')
 $script:BackupLists = @('Registry', 'Services', 'Tasks', 'Defender', 'NicProps', 'NicPower', 'NicBindings', 'QosPolicies', 'Features')
 $script:RegKinds    = @('String', 'ExpandString', 'Binary', 'DWord', 'QWord', 'MultiString')
 $script:Preview     = $false
@@ -30,6 +30,9 @@ $script:SidSystem   = New-Object System.Security.Principal.SecurityIdentifier 'S
 . (Join-Path $PSScriptRoot 'CSFPSOS.Audit.ps1')
 . (Join-Path $PSScriptRoot 'CSFPSOS.Snapshot.ps1')
 . (Join-Path $PSScriptRoot 'CSFPSOS.Gpu.ps1')
+. (Join-Path $PSScriptRoot 'CSFPSOS.Svchost.ps1')
+. (Join-Path $PSScriptRoot 'CSFPSOS.Checks.ps1')
+. (Join-Path $PSScriptRoot 'CSFPSOS.Connection.ps1')
 
 function Get-CsProfile { Import-PowerShellDataFile (Join-Path $PSScriptRoot 'profile.psd1') }
 
@@ -220,7 +223,8 @@ function Get-CsSteamLibraries {
             }
         }
     }
-    $roots | Select-Object -Unique
+    $seen = @{}   # Steam writes the same folder in different case; hashtable keys ignore case
+    foreach ($r in $roots) { $k = $r.TrimEnd('\'); if (-not $seen.ContainsKey($k)) { $seen[$k] = $true; $r } }
 }
 
 function Get-CsCs2Exe {
@@ -251,7 +255,7 @@ function Test-CsTouch {
 # One slow listing of all connected devices, shared by every test that needs it.
 function Get-CsDevices {
     if (-not $script:HwCache.ContainsKey('_Devices')) {
-        $script:HwCache['_Devices'] = @(Get-PnpDevice -PresentOnly -ErrorAction Stop | Select-Object InstanceId, FriendlyName, Class)
+        $script:HwCache['_Devices'] = @(Get-PnpDevice -PresentOnly -ErrorAction Stop | Select-Object InstanceId, FriendlyName, Class, ConfigManagerErrorCode)
     }
     $script:HwCache['_Devices']
 }
@@ -272,16 +276,15 @@ function Test-CsHardware([string]$Kind) {
     if ($script:HwCache.ContainsKey($Kind)) { return $script:HwCache[$Kind] }
     try {
         $r = switch ($Kind) {
-            'Printer'    { @(Get-CsPrinterNames | Where-Object { -not (Test-CsMatch $_ 'PDF|XPS|OneNote|Fax') }).Count -gt 0 }
+            # Per-user shared printers of another account cannot be seen from here: then the group stays.
+            'Printer'    { [bool](Get-CsUserMismatch) -or @(Get-CsPrinterNames | Where-Object { -not (Test-CsMatch $_ 'PDF|XPS|OneNote|Fax') }).Count -gt 0 }
             'Bluetooth'  { @(Get-CsDevices | Where-Object { $_.Class -eq 'Bluetooth' -or $_.InstanceId -match '^(BTHENUM|BTHLE|BTHLEDEVICE)\\' }).Count -gt 0 }
             'Laptop'     { @(Get-CimInstance Win32_Battery -ErrorAction Stop).Count -gt 0 }
             'Wifi'       { (Test-CsHardware 'Laptop') -or @(Get-CsPhysicalAdapters | Where-Object { Test-CsWireless $_ }).Count -gt 0 }
             'Touch'      { Test-CsTouch }
-            'XboxPad'    { @(Get-CsDevices | Where-Object { Test-CsMatch $_.FriendlyName 'Xbox' }).Count -gt 0 }
-            'SmartCard'  { @(Get-CsDevices | Where-Object { $_.Class -in 'SmartCardReader', 'SmartCard' -and $_.InstanceId -notmatch '^(ROOT|SWD)\\' }).Count -gt 0 }
             'Hdd'        {
                 $n = (Get-Partition -DriveLetter $env:SystemDrive[0] -ErrorAction Stop).DiskNumber
-                @(Get-PhysicalDisk -ErrorAction Stop | Where-Object { $_.DeviceId -eq "$n" -and $_.MediaType -eq 'HDD' }).Count -gt 0
+                @(Get-PhysicalDisk -ErrorAction Stop | Where-Object { $_.DeviceId -eq "$n" -and $_.MediaType -in 'SSD', 'SCM' }).Count -eq 0   # unknown (RAID) counts as HDD
             }
             'Domain'     { [bool](Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).PartOfDomain }
             'DualCcdX3D' { Test-CsDualCcdX3D (Get-CsCpuName) }
@@ -457,7 +460,7 @@ function Test-CsActiveHoursFree($P) {
 }
 
 function Step-Tweaks($P, $O) {
-    Write-Step 'System tweaks: telemetry, suggestions, Search box, Widgets, Game Bar recording, mouse, active hours, looks'
+    Write-Step 'System tweaks: telemetry, suggestions, Search box, Game Bar recording, mouse, active hours, looks'
     $values = @($P.Registry)
     if (Test-CsOption $O 'Extended') { $values += $P.Extended.Registry }
     if (Test-CsActiveHoursFree $P) { $values += $P.ActiveHours }
@@ -550,7 +553,9 @@ function Step-Tasks($P, $O) {
     foreach ($e in Get-CsStartupEntries) {
         if ($e.Off) { continue }
         $text = "$($e.Name) $($e.Target)"
-        if ((Test-CsMatch $text $keep) -or @($mine | Where-Object { Test-CsMatch $text ([regex]::Escape($_)) }).Count) { Write-Skip "kept: $($e.Name)"; continue }
+        # Without the profile folder: "C:\Users\Asus\..." must not keep every app of a user called Asus.
+        $plain = $text -replace '[A-Za-z]:\\Users\\[^\\"]+\\', '\'
+        if ((Test-CsMatch $plain $keep) -or @($mine | Where-Object { Test-CsMatch $text ([regex]::Escape($_)) }).Count) { Write-Skip "kept: $($e.Name)"; continue }
         New-CsRegChange $e.Approved $e.Name 'Binary' $off "startup off: $($e.Name)"
     }
 }
@@ -712,7 +717,7 @@ function Invoke-CsApps($State, $P, $O) {
         foreach ($pkg in $pkgs) {
             try { Remove-AppxPackage -Package $pkg.PackageFullName -AllUsers -ErrorAction Stop; $hit = $true }
             catch {
-                try { Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction Stop; $hit = $true }
+                try { Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction Stop; $hit = $true; Write-Bad "$name : removed for this account only" }
                 catch { $result.Failed++; Write-Bad "$name : $(Get-CsErrorText $_)" }
             }
         }
@@ -755,14 +760,14 @@ function New-CsRestorePoint([string]$Text) {
 function Invoke-CsRun {
     <#
       Runs one or more steps with a single backup file, restore point and log.
-      Steps: Services, Tweaks, Tasks, Network, CS2, Gpu, Apps (Apps always runs last: it cannot be undone).
+      Steps: Services, Tweaks, Svchost (also part of Tweaks with Extended), Tasks, Network, CS2, Gpu, Apps (Apps always runs last: it cannot be undone).
       Options: Extended, KeepPrinter, KeepBluetooth, KeepWifi, KeepOneDrive, KeepStartup, DefenderExclusion, Hags.
       -Preview: read-only; prints what would change and writes nothing.
       Returns one object: Changed, Failed (single changes), FailedSteps, Backup.
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][ValidateSet('Services', 'Tweaks', 'Tasks', 'Network', 'CS2', 'Gpu', 'Apps')][string[]]$Steps,
+        [Parameter(Mandatory)][ValidateSet('Services', 'Tweaks', 'Svchost', 'Tasks', 'Network', 'CS2', 'Gpu', 'Apps')][string[]]$Steps,
         [hashtable]$Options = @{},
         [switch]$Preview
     )
@@ -810,7 +815,7 @@ function Invoke-CsRun {
             Write-Host "  Backup: $(if ($result.Backup) { $result.Backup } else { 'none, nothing had to be changed' })"
             Write-Host "  Log:    $log"
             Show-CsRetiredHint $p
-            Write-Host '  Reboot, then run Audit to see the process count and FACEIT readiness.' -ForegroundColor Green
+            Write-Host '  Choose Restart (Shut down is not enough when Fast Startup is on), then run Audit to see the process count and FACEIT readiness.' -ForegroundColor Green
         }
     } finally {
         if ($log) { Stop-Transcript | Out-Null }
@@ -1082,7 +1087,7 @@ function Invoke-CsRestore {
         } elseif (-not $left.Count) { $result.Restored++ }
     }
     if ($Retired) { Write-Host "`n  Settings that this version no longer uses are back. Everything else stays as it was." -ForegroundColor Green }
-    else { Write-Host "`n  Restored $($result.Restored) of $($files.Count) run(s). Reboot to finish." -ForegroundColor Green }
+    else { Write-Host "`n  Restored $($result.Restored) of $($files.Count) run(s). Choose Restart to finish (Shut down is not enough when Fast Startup is on)." -ForegroundColor Green }
     $result
 }
 
@@ -1102,5 +1107,5 @@ function Show-CsRetiredHint($P) {
 }
 
 Export-ModuleMember -Function Get-CsProfile, Test-CsAdmin, Test-CsHardware, Invoke-CsRun, Invoke-CsRestore,
-    Get-CsAudit, Get-CsAuditData, Show-CsAudit, Export-CsAuditHtml, Export-CsAuditJson, Compare-CsAudit, Save-CsSnapshot, Compare-CsSnapshot,
+    Get-CsAudit, Get-CsAuditData, Show-CsAudit, Export-CsAuditHtml, Export-CsAuditJson, Compare-CsAudit, Test-CsConnection, Save-CsSnapshot, Compare-CsSnapshot,
     Get-CsGpus, Get-CsGpuState, Show-CsGpuReport, Get-CsCs2Exe, Get-CsSteamLibraries

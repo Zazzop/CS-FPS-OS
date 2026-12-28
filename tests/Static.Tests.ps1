@@ -42,13 +42,14 @@ Describe 'FACEIT / Steam safety' {
         $code | Should -Not -Match 'powercfg|Set-CimInstance.*PowerPlan'
     }
     It 'only uses known hardware detectors' {
-        foreach ($g in $groups) { $g.Detect | Should -BeIn @('Printer', 'Bluetooth', 'Wifi', 'Laptop', 'Touch', 'XboxPad', 'Hdd', 'SmartCard', 'DualCcdX3D', 'Domain') }
+        foreach ($g in $groups) { $g.Detect | Should -BeIn @('Printer', 'Bluetooth', 'Wifi', 'Laptop', 'Touch', 'Hdd', 'DualCcdX3D', 'Domain') }
     }
     It 'keeps TCP/IP, IPv6, QoS scheduler and SMB client bound' {
         foreach ($b in 'ms_tcpip', 'ms_tcpip6', 'ms_pacer', 'ms_msclient') { $cfg.NicBindings | Should -Not -Contain $b }
     }
     It 'keeps Steam, FACEIT, security, touchpad and OEM tools at startup' {
-        foreach ($n in 'Steam "C:\Program Files (x86)\Steam\steam.exe"', 'FACEIT', 'Discord', 'TeamSpeak3', 'Bitdefender Agent', 'SynTPEnh', 'ArmouryCrate', 'RtkAudUService') {
+        foreach ($n in 'Steam "C:\Program Files (x86)\Steam\steam.exe"', 'FACEIT', 'Discord', 'TeamSpeak3', 'Bitdefender Agent', 'SynTPEnh', 'ArmouryCrate', 'RtkAudUService',
+            'LGHUB "C:\Program Files\LGHUB\lghub.exe"', 'NZXT.CAM', 'Cloudflare WARP', 'FortiClient') {
             [regex]::IsMatch($n, '\b(?:' + $cfg.StartupKeep + ')', 'IgnoreCase, CultureInvariant') | Should -BeTrue -Because $n
         }
     }
@@ -60,9 +61,11 @@ Describe 'FACEIT / Steam safety' {
     It 'keeps PPPoE / dial-up and taskbar calendar services' {
         foreach ($s in 'RasMan', 'RasAuto', 'SstpSvc', 'TapiSrv', 'UnistoreSvc', 'UserDataSvc') { $cfg.Protected | Should -Contain $s }
     }
-    It 'keeps Bluetooth pairing UI together with Bluetooth' {
-        $bt = $cfg.Groups | Where-Object Detect -eq 'Bluetooth'
-        foreach ($s in 'DevicePickerUserSvc', 'DevicesFlowUserSvc', 'ConsentUxUserSvc') { $bt.UserServices | Should -Contain $s }
+    It 'leaves on-demand services alone whose need cannot be detected' {
+        foreach ($s in 'dot3svc', 'ConsentUxUserSvc', 'DevicePickerUserSvc', 'DevicesFlowUserSvc', 'stisvc', 'XboxGipSvc', 'SCardSvr', 'IpxlatCfgSvc') {
+            $disabled | Should -Not -Contain $s; $cfg.Retired.Services | Should -Contain $s
+        }
+        ($cfg.Groups | Where-Object Detect -eq 'Printer').Services | Should -Contain 'fdPHost' -Because 'network printers are found through it'
     }
     It 'lets Windows Update download on its own (FACEIT blocks unpatched PCs)' {
         ($registry | Where-Object { $_.Name -in 'AUOptions', 'NoAutoUpdate', 'DeferQualityUpdates' }) | Should -BeNullOrEmpty

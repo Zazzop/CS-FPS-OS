@@ -54,12 +54,12 @@
     Services = @(
         # Telemetry / compatibility / store demo / Insider
         'DiagTrack', 'dmwappushservice', 'PcaSvc', 'TroubleshootingSvc', 'RetailDemo', 'wisvc', 'WSAIFabricSvc',
-        # Xbox network services (CS2 does not use them; XboxGipSvc is in Groups for Xbox pads)
+        # Xbox network services (CS2 does not use them)
         'XblAuthManager', 'XblGameSave', 'XboxNetApiSvc',
         # Remote access / sharing / legacy network: a smaller attack surface, not FPS
         'RemoteRegistry', 'SessionEnv', 'TermService', 'UmRdpService',
-        'WinRM', 'RpcLocator', 'SharedAccess', 'iphlpsvc', 'IpxlatCfgSvc', 'lmhosts', 'LanmanServer',
-        'WebClient', 'fdPHost', 'FDResPub', 'SSDPSRV', 'upnphost', 'lltdsvc',
+        'WinRM', 'RpcLocator', 'SharedAccess', 'iphlpsvc', 'lmhosts', 'LanmanServer',
+        'WebClient', 'FDResPub', 'SSDPSRV', 'upnphost', 'lltdsvc',
         'PeerDistSvc', 'p2psvc', 'p2pimsvc', 'PNRPsvc', 'PNRPAutoReg', 'NcdAutoSetup', 'NcaSvc',
         'CscService', 'workfolderssvc', 'TrkWks', 'MSiSCSI', 'SNMPTrap', 'ALG', 'icssvc', 'WMPNetworkSvc',
         # Maps / location / phone / wallet
@@ -76,22 +76,19 @@
     # does not need it. If a test cannot run, the group is kept. -KeepPrinter / -KeepBluetooth / -KeepWifi
     # force a group on.
     #   Printer    a real (non-PDF/XPS) printer is installed
-    #   Bluetooth  the PC has a Bluetooth radio, or a Bluetooth device is paired
+    #   Bluetooth  the PC has a Bluetooth radio (a dongle must be plugged in)
     #   Wifi       the PC has a wireless adapter, or it is a laptop
     #   Laptop     a battery exists (sensors drive auto-brightness / rotation)
     #   Touch      a touch screen or pen digitizer exists
-    #   XboxPad    an Xbox controller or wireless adapter is connected
     #   DualCcdX3D a Ryzen 9 X3D whose V-Cache sits on one of two dies: Windows needs Game Bar to pick the right one
     #   Hdd        Windows is on a spinning disk (SysMain prefetch helps there)
-    #   SmartCard  a smart card reader or security key is connected
     #   Domain     the PC is joined to a work/school domain
     Groups = @(
-        @{ Name = 'Printing';        Detect = 'Printer';    Services = @('Spooler', 'PrintNotify', 'Fax', 'stisvc', 'WiaRpc'); UserServices = @('PrintWorkflowUserSvc') }
-        @{ Name = 'Bluetooth';       Detect = 'Bluetooth';  Services = @('bthserv', 'BTAGService', 'BthAvctpSvc'); UserServices = @('BluetoothUserService', 'DeviceAssociationBrokerSvc', 'DevicePickerUserSvc', 'DevicesFlowUserSvc', 'ConsentUxUserSvc') }
-        @{ Name = 'Wi-Fi / WWAN';    Detect = 'Wifi';       Services = @('WlanSvc', 'WwanSvc', 'dot3svc', 'wlpasvc', 'WFDSConMgrSvc', 'wcncsvc'); UserServices = @() }
+        @{ Name = 'Printing';        Detect = 'Printer';    Services = @('Spooler', 'PrintNotify', 'Fax', 'fdPHost'); UserServices = @('PrintWorkflowUserSvc') }
+        @{ Name = 'Bluetooth';       Detect = 'Bluetooth';  Services = @('bthserv', 'BTAGService', 'BthAvctpSvc'); UserServices = @('BluetoothUserService', 'DeviceAssociationBrokerSvc') }
+        @{ Name = 'Wi-Fi / WWAN';    Detect = 'Wifi';       Services = @('WlanSvc', 'WwanSvc', 'wlpasvc', 'WFDSConMgrSvc', 'wcncsvc'); UserServices = @() }
         @{ Name = 'Laptop sensors';  Detect = 'Laptop';     Services = @('SensorService', 'SensrSvc', 'SensorDataService'); UserServices = @() }
         @{ Name = 'Touch / pen';     Detect = 'Touch';      Services = @(); UserServices = @('PenService') }
-        @{ Name = 'Xbox controller'; Detect = 'XboxPad';    Services = @('XboxGipSvc'); UserServices = @() }
         @{ Name = 'Game Bar recording'; Detect = 'DualCcdX3D'; Services = @(); UserServices = @('BcastDVRUserService') }
         @{ Name = 'Domain logon';    Detect = 'Domain';     Services = @('Netlogon'); UserServices = @() }
     )
@@ -166,7 +163,7 @@
     # Startup entries (Run keys and Startup folders) that stay enabled: game / voice / drivers / peripherals, security and VPN
     # software, password managers, OEM fan and power tools, touchpads, streaming tools. Everything else is switched off the same
     # way Task Manager does it (StartupApproved), so it is reversible.
-    StartupKeep = 'steam|faceit|discord|teamspeak|ts3|mumble|nvidia|nvcontainer|amd|radeon|intel|igfx|realtek|rtk|audio|nahimic|sonic|voicemeeter|wave|poly|plantronics|jabra|sennheiser|epos|beyerdynamic|audeze|astro|turtle|creative|fiio|logi|razer|steelseries|zowie|hyperx|wooting|corsair|icue|glorious|pulsar|vaxee|lamzu|endgame|finalmouse|synaptics|syntp|elan|etd|ctfmon|armoury|asus|rog|msi|dragon|gigabyte|aorus|lenovo|vantage|legion|dell|alienware|omen|acer|predator|nitrosense|clevo|controlcenter|defender|securityhealth|bitdefender|kaspersky|avast|avg|eset|egui|norton|malwarebytes|mcafee|sophos|webroot|trend|avira|f-secure|panda|comodo|nordvpn|protonvpn|windscribe|mullvad|expressvpn|surfshark|wireguard|openvpn|tailscale|bitwarden|1password|keepass|dashlane|lastpass|yubi|obs|streamlabs|elgato|streamdeck|nvbroadcast|broadcast'
+    StartupKeep = 'steam|faceit|discord|teamspeak|ts3|mumble|nvidia|nvcontainer|amd|radeon|intel|igfx|realtek|rtk|audio|nahimic|sonic|voicemeeter|wave|poly|plantronics|jabra|sennheiser|epos|beyerdynamic|audeze|astro|turtle|creative|fiio|logi|lghub|razer|steelseries|zowie|hyperx|wooting|corsair|icue|glorious|pulsar|vaxee|lamzu|endgame|finalmouse|synaptics|syntp|elan|etd|ctfmon|armoury|asus|rog|msi|dragon|gigabyte|aorus|lenovo|vantage|legion|dell|alienware|omen|acer|predator|nitrosense|clevo|controlcenter|defender|securityhealth|bitdefender|kaspersky|avast|avg|eset|egui|norton|malwarebytes|mcafee|sophos|webroot|trend|avira|f-secure|panda|comodo|nordvpn|protonvpn|windscribe|mullvad|expressvpn|surfshark|wireguard|openvpn|tailscale|bitwarden|1password|keepass|dashlane|lastpass|yubi|obs|streamlabs|elgato|streamdeck|nvbroadcast|broadcast|360safe|360tray|huorong|hipstray|qqpctray|g data|drweb|spideragent|zonealarm|totalav|k7|emsisoft|ahnlab|quick heal|cloudflare|private internet access|pia-client|cyberghost|cisco|forti|globalprotect|zerotier|hamachi|adguard|nzxt|fancontrol|fan control|l-connect|roccat|signalrgb|voicemod'
 
     # Registry values. HKCU applies to the account that runs the script.
     Registry = @(
@@ -184,7 +181,6 @@
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent'; Name = 'DisableConsumerAccountStateContent'; Kind = 'DWord'; Value = 1 }
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'PublishUserActivities'; Kind = 'DWord'; Value = 0 }
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'EnableActivityFeed'; Kind = 'DWord'; Value = 0 }
-        @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'EnableMmx'; Kind = 'DWord'; Value = 0 }
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\PushToInstall'; Name = 'DisablePushToInstall'; Kind = 'DWord'; Value = 1 }
         @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo'; Name = 'Enabled'; Kind = 'DWord'; Value = 0 }
         @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Privacy'; Name = 'TailoredExperiencesWithDiagnosticDataEnabled'; Kind = 'DWord'; Value = 0 }
@@ -208,7 +204,6 @@
         @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search'; Name = 'SearchboxTaskbarMode'; Kind = 'DWord'; Value = 0 }
         @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search'; Name = 'BingSearchEnabled'; Kind = 'DWord'; Value = 0 }
         @{ Path = 'HKCU:\Software\Policies\Microsoft\Windows\Explorer'; Name = 'DisableSearchBoxSuggestions'; Kind = 'DWord'; Value = 1 }
-        @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh'; Name = 'AllowNewsAndInterests'; Kind = 'DWord'; Value = 0 }
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI'; Name = 'DisableAIDataAnalysis'; Kind = 'DWord'; Value = 1 }
 
         # --- Edge in the background ---
@@ -271,21 +266,20 @@
         )
         Groups = @(
             @{ Name = 'SysMain (HDD)';         Detect = 'Hdd';       Services = @('SysMain'); UserServices = @() }
-            @{ Name = 'Smart card';            Detect = 'SmartCard'; Services = @('ScDeviceEnum', 'SCardSvr', 'SCPolicySvc', 'CertPropSvc'); UserServices = @() }
             @{ Name = 'Windows health (laptop)'; Detect = 'Laptop';  Services = @('whesvc'); UserServices = @() }
         )
         Tasks = @(
             '\Microsoft\Windows\Windows Error Reporting\QueueReporting'
-            '\Microsoft\Windows\Device Information\Device'
-            '\Microsoft\Windows\Device Information\Device User'
         )
         TaskPatterns = @('OneDrive*')
         # Microseconds at best, and more CPU time while something downloads.
         NicProperties = @{ '*InterruptModeration' = '0' }
         Registry = @(
-            # svchost grouping: ~70 svchost.exe become ~20. Fewer processes, NOT more FPS: services share a process
+            # svchost grouping: on a Windows 11 laptop 87 svchost.exe become about 45 (calculated). Fewer processes, NOT more FPS: services share a process
             # again, so one crash takes several down and they are less isolated from each other.
             @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control'; Name = 'SvcHostSplitThresholdInKB'; Kind = 'DWord'; Value = 0xFFFFFFFF }
+            # This PC cannot be linked to a phone
+            @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'EnableMmx'; Kind = 'DWord'; Value = 0 }
             # Windows Error Reporting off
             @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting'; Name = 'Disabled'; Kind = 'DWord'; Value = 1 }
             # OneDrive stops syncing
@@ -325,7 +319,14 @@
             # Gone from current Windows
             'AJRouter', 'spectrum', 'perceptionsimulation', 'MixedRealityOpenXRSvc', 'SharedRealitySvc',
             # Only the versions before 1.1.0 disabled these; now in Protected
-            'RasAuto', 'TapiSrv', 'UnistoreSvc', 'UserDataSvc'
+            'RasAuto', 'TapiSrv', 'UnistoreSvc', 'UserDataSvc',
+            # Up to 1.2.0. All start on demand, so switching them off saved nothing and could break something:
+            'dot3svc',                                                # wired networks with a sign-in (802.1X: dorms, campus)
+            'IpxlatCfgSvc',                                           # IPv4 on IPv6-only networks
+            'ConsentUxUserSvc', 'DevicePickerUserSvc', 'DevicesFlowUserSvc',   # permission prompts, casting: not only Bluetooth
+            'stisvc', 'WiaRpc',                                       # scanners and cameras without a printer
+            'XboxGipSvc',                                             # controllers that were not plugged in at the time
+            'ScDeviceEnum', 'SCardSvr', 'SCPolicySvc', 'CertPropSvc'  # smart cards and e-signature sticks, same reason
         )
         Tasks = @(
             '\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser'
@@ -340,6 +341,9 @@
             '\Microsoft\Windows\Maintenance\WinSAT'
             '\Microsoft\Windows\NetTrace\GatherNetworkInfo'
             '\Microsoft\Windows\Location\Notifications'
+            # Windows Update uses the device census to pick feature updates, like the Appraiser
+            '\Microsoft\Windows\Device Information\Device'
+            '\Microsoft\Windows\Device Information\Device User'
         )
         TaskPatterns = @('MicrosoftEdgeUpdateTask*')
         # Microsoft's own low-latency advice is to leave send offload ON; without flow control a full queue drops packets.
@@ -347,6 +351,8 @@
         # Key|value name
         Registry = @(
             'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search|AllowCortana'
+            # Windows (UCPD driver) refuses this write from PowerShell. Widgets go with the Apps step
+            'HKLM:\SOFTWARE\Policies\Microsoft\Dsh|AllowNewsAndInterests'
             'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot|TurnOffWindowsCopilot'
             'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot|TurnOffWindowsCopilot'
             'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Chat|ChatIcon'

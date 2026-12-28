@@ -27,11 +27,11 @@ Stripped builds such as AtlasOS, ReviOS and Tiny11 fail FACEIT with *"missing se
 
 | | Stock Windows 11 | Default | With `-Extended` |
 |---|---|---|---|
-| `svchost.exe` | [about 67-74](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring) | a few less | [about 17-21](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring) |
-| All processes at idle | 130-160 | not measured yet | typically 35-45 (Defender on) |
+| `svchost.exe`, one Windows 11 test laptop | 87 | about 76 (calculated) | about 41 after a restart (calculated) |
+| All processes at idle | often 130 or more | not measured | not measured |
 | FACEIT AC | works | **works** | **works** |
 
-*The process counts are typical, not guaranteed: GPU, audio and peripheral software adds its own. A lower number is tidier, it is not a faster game.*
+*There is no fixed number to reach. Most of the drop comes from svchost grouping, which is only in `-Extended` and in **[M]**. GPU, audio, Steam, FACEIT and peripheral software adds its own processes, and CS-FPS-OS does not remove those. Older versions of this page promised 35-45 processes in total: that was never measured, and it leaned on [Microsoft's numbers for Windows 10 1703](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring). **Audit** shows what your count is made of. A lower number is tidier, it is not a faster game.*
 
 ## ⚡ Install
 
@@ -54,14 +54,16 @@ Or download the ZIP from [Releases](https://github.com/Zazzop/CS-FPS-OS/releases
 [1] Audit         process count, RAM, hardware, GPU, displays, startup, network, FACEIT readiness (read-only)
 [H] Audit report  same, and saves it to the Desktop as HTML + JSON
 [S] Snapshot      measure the background load, before and after (read-only, 1 minute)
+[N] Net test      does lag come from home, the provider or the way to the CS2 servers? (read-only, 30 seconds; not in v1.2.0)
 [P] Preview ALL   show every change Apply ALL would make (changes nothing)
 [2] Apply ALL     every step below (3-8)
 [3] Services      disable services a CS2 PC does not need (hardware-aware)
-[4] Tweaks        telemetry, suggestions, Widgets, Game Bar recording, mouse, Sticky Keys prompt, looks
+[4] Tweaks        telemetry, suggestions, Game Bar recording, mouse, Sticky Keys prompt, looks
 [5] Tasks         scheduled tasks + startup apps
 [6] Network       adapter power saving off, NetBIOS/discovery/file sharing off
 [7] CS2           high-performance GPU (for PCs with two GPUs)
 [G] GPU           turn on hardware-accelerated GPU scheduling if supported (optional, reboot)
+[M] Merge svchost fewer svchost.exe in Task Manager, nothing else (less isolation, no FPS, restart; not in v1.2.0)
 [8] Apps          remove ~30 built-in apps (NOT undoable)
 [9] Restore       undo everything CS-FPS-OS changed (except removed apps)
 [R] Restore old   undo only what older versions changed and this one no longer does
@@ -70,7 +72,9 @@ Or download the ZIP from [Releases](https://github.com/Zazzop/CS-FPS-OS/releases
 
 Each menu entry runs one script from [`scripts/`](scripts). Every step makes its own backup, so you can run them one at a time.
 
-**Order:** Audit → **Preview ALL** → Apply ALL (or the steps you want) → **reboot** → Audit.
+**Order:** Audit → **Preview ALL** → Apply ALL (or the steps you want) → **Restart** → Audit.
+
+Use **Restart**, not Shut down: with Fast Startup on, shutting down does not restart the Windows services, and svchost grouping stays inactive. Audit says so when that happens.
 
 Every step script also takes `-Preview`. It runs the same detection and prints each change it would make, without writing anything.
 
@@ -85,6 +89,8 @@ Audit changes nothing. It can also save its result and compare two results:
 ```
 
 - The comparison shows background load (processes, services, RAM) and the checks that changed. It does not measure FPS.
+- **What really costs FPS:** Audit also checks for memory without XMP/EXPO, a single memory module, a processor limit left in msconfig, Windows or CS2 on a hard disk, a nearly full drive, a graphics driver older than a year and devices without a driver. No tweak can make up for these, so fix them first.
+- `Audit.ps1 -Connection` (**[N]**) pings your router, 1.1.1.1 and the three nearest CS2 relays for 20 seconds and says where lag starts. It downloads the relay list from Valve (`api.steampowered.com`); nothing else leaves the PC.
 - Audit also warns when a monitor runs below its highest refresh rate, when Game Mode is off, and when your Windows version no longer gets security updates.
 - The files contain no computer name, user name or address. Process, startup app and adapter names are in them, so look before you share.
 - Run it as administrator. Without that, Secure Boot, TPM and boot settings are skipped.
@@ -95,20 +101,20 @@ Audit changes nothing. It can also save its result and compare two results:
 
 | Area | Default | Extended adds | What Extended costs you |
 |---|---|---|---|
-| **Services** | Up to 84, most of them start-on-demand and not running anyway: telemetry (DiagTrack), Xbox network services, Remote Desktop and remote registry, WinRM, file sharing server, UPnP/SSDP, IP Helper, hotspot, P2P, maps, location, phone, wallet, plus the hardware groups below | Up to 17: Search indexer, SysMain, crash reports (WER), diagnostics (DPS), connected devices, clipboard history, media flyout, smart card, WSL file access | Search in Start, Explorer and Outlook gets slower or misses files. No crash reports when CS2 or a driver crashes. Troubleshooters stop working. No Night light, Phone Link, `Win+V` history or smart card sign-in |
-| **Registry** | Telemetry at "required only", no ads or suggestions, no Search box, Widgets, Recall data or Game DVR; Game Mode on; mouse acceleration off; no Sticky Keys prompt; active hours; no animations or transparency | svchost grouping (`SvcHostSplitThresholdInKB`), Store apps may not run in the background, `SystemResponsiveness = 10`, OneDrive sync off | **Less isolation between services** (one crash takes several down): Microsoft split them for [reliability and security](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring). No notifications from Store apps |
-| **Scheduled tasks** | 12: CEIP, feedback, disk diagnostics, maps, startup statistics | Crash report queue, device census, OneDrive tasks | See above |
+| **Services** | Up to 76, most of them start-on-demand and not running anyway: telemetry (DiagTrack), Xbox network services, Remote Desktop and remote registry, WinRM, file sharing server, UPnP/SSDP, IP Helper, hotspot, P2P, maps, location, phone, wallet, plus the hardware groups below | Up to 13: Search indexer, SysMain, crash reports (WER), diagnostics (DPS), connected devices, clipboard history, media flyout, WSL file access | Search in Start, Explorer and Outlook gets slower or misses files. No crash reports when CS2 or a driver crashes. Troubleshooters stop working. No Night light, Phone Link, or `Win+V` history |
+| **Registry** | Telemetry at "required only", no ads or suggestions, no Search box, Recall data or Game DVR; Game Mode on; mouse acceleration off; no Sticky Keys prompt; active hours; no animations or transparency | svchost grouping (`SvcHostSplitThresholdInKB`), Store apps may not run in the background, `SystemResponsiveness = 10`, OneDrive sync off, no linking to a phone | **Less isolation between services** (one crash takes several down): Microsoft split them for [reliability and security](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring). No notifications from Store apps |
+| **Scheduled tasks** | 12: CEIP, feedback, disk diagnostics, maps, startup statistics | Crash report queue, OneDrive tasks | See above |
 | **Startup apps** | Run keys and Startup folders are switched off the way Task Manager does it, except: Steam, FACEIT, voice apps, GPU/audio/headset/peripheral software, touchpad drivers, OEM fan and power tools, antivirus, VPNs, password managers, streaming tools and OneDrive. `-KeepStartup 'Spotify,Notion'` keeps more | OneDrive too | OneDrive does not start |
 | **Network adapter** | Energy saving off, RSS on, discovery, file sharing and NetBIOS off | Interrupt moderation off, DSCP 46 for `cs2.exe` | More CPU time during downloads. Some network devices [handle tagged packets badly](https://learn.microsoft.com/en-us/gaming/gdk/_content/gc/networking/overviews/qos-packet-tagging) |
 | **CS2** | High-performance GPU | Fullscreen optimizations off | Slower Alt-Tab, no overlays on top |
-| **Apps (NOT undoable)** | About 30 without data of yours: Copilot, Widgets, Teams, Bing apps, Solitaire, Office hub, Xbox app, Maps, Dev Home, Feedback Hub, Quick Assist... | OneDrive, Xbox Game Bar, Outlook, Mail, Sticky Notes, OneNote, To Do, Clipchamp, Power Automate, Camera, Clock, Sound Recorder, Media Player, Phone Link, Get Help | **Notes, mail accounts, recordings and projects kept only in these apps can be lost** |
+| **Apps (NOT undoable)** | About 30 without data of yours: Copilot, Widgets, Teams, Bing apps, Solitaire, Office hub, Xbox app, Maps, Dev Home, Feedback Hub, Quick Assist... | OneDrive, Xbox Game Bar, Outlook, Mail, Sticky Notes, OneNote, To Do, Clipchamp, Power Automate, Camera, Clock, Sound Recorder, Media Player, Phone Link, Get Help | **Notes, mail accounts, recordings and projects kept only in these apps can be lost**. Without Xbox Game Bar, Windows may ask for an app for "ms-gamingoverlay" links: reinstall it from the Store (9NZKPSTSNW4P) |
 
 With `-Extended`, add `-KeepOneDrive` to keep OneDrive. It is kept anyway when your Desktop, Documents or Pictures are backed up to it.
 The policies that block consumer app installs (`CloudContent`) only act on Enterprise and Education; on Home and Pro the per-user values do the work.
 
 ### No longer changed
 
-Older versions (up to v1.1.0) also changed the settings below. This version leaves them alone, and Restore can still undo them. **If you used an older version**, run `scripts\Restore.ps1 -Retired` (**[R]** in the menu): it undoes only these and leaves the rest, which older versions applied without asking (most of Extended). To get today's Default set: full Restore, reboot, then apply again.
+Older versions (up to v1.1.0, the last two rows up to v1.2.0) also changed the settings below. This version leaves them alone, and Restore can still undo them. **If you used an older version**, run `scripts\Restore.ps1 -Retired` (**[R]** in the menu): it undoes only these and leaves the rest, which older versions applied without asking (most of Extended). To get today's Default set: full Restore, reboot, then apply again.
 
 | Setting | Why it was dropped |
 |---|---|
@@ -119,6 +125,9 @@ Older versions (up to v1.1.0) also changed the settings below. This version leav
 | "No restart while signed in" policy | [Does not apply to Windows 11](https://learn.microsoft.com/windows/deployment/update/waas-restart). Replaced by active hours |
 | Large Send Offload off, Flow Control off | Microsoft's low-latency advice is to [leave send offload on](https://learn.microsoft.com/en-us/windows-server/networking/technologies/network-subsystem/net-sub-performance-tuning-nics). Without flow control a full queue drops packets |
 | `StartupDelayInMSec`, `VisualFXSetting`, Cortana, Chat, Copilot policies, mixed reality services, tasks without a trigger | No effect on current Windows, or gone from it |
+
+| Up to v1.2.0: wired 802.1X, IPv6-only translation, permission prompts, casting, scanner, Xbox accessory and smart card services off | They start on demand, so switching them off saved nothing, and it could cut the internet in a dorm or stop a scanner, controller or e-signature stick |
+| Up to v1.2.0: Widgets policy (`AllowNewsAndInterests`), device census tasks | Windows refuses this write from PowerShell; the Apps step removes Widgets anyway. Windows Update uses the census to offer new versions |
 
 ### Built for every gaming PC, not one
 
@@ -131,10 +140,8 @@ Service groups switch off only when the PC does not need them. **Audit** shows w
 | Wi-Fi / WWAN | the PC has a wireless adapter that is not disabled, **or** it is a laptop |
 | Sensors | the PC is a laptop (auto-brightness, rotation) |
 | Pen service | a touch screen or pen exists |
-| Xbox accessory service | an Xbox controller or wireless adapter is plugged in |
 | Game Bar, its recording service and policies | the CPU is a dual-CCD X3D (below) |
-| SysMain (Extended) | Windows is on a hard disk (prefetch helps HDDs) |
-| Smart card (Extended) | a smart card reader or security key is plugged in |
+| SysMain (Extended) | Windows is on a hard disk, or the kind of disk is unknown (prefetch helps HDDs) |
 | Netlogon, NetBIOS | the PC is joined to a work/school domain |
 
 If a check cannot run, the group is kept.
@@ -154,7 +161,7 @@ A setting is changed only if the driver has it **and** accepts the value.
 |---|---|---|---|
 | Energy-Efficient Ethernet, Green Ethernet, Advanced EEE, GigaLite, Power Saving Mode, Auto Disable Gigabit, ULP, SIPS, Reduce Speed On Power Down | off | Default | Reliability: Intel suggests switching EEE off as a [mitigation for I225-V speed drops](https://www.intel.com/content/www/us/en/support/articles/000093989/ethernet-products.html). No in-game latency gain has been measured |
 | Selective Suspend (USB adapters) | off | Default | A suspended USB NIC needs time to wake |
-| Allow the computer to turn off this device | off | Default | Same, at the Windows level |
+| Allow the computer to turn off this device | off | Default | Same, at the Windows level. Waking the PC over the network may stop working |
 | Receive Side Scaling | on | Default | Windows default; switched back on if something turned it off |
 | Link-Layer Topology Discovery, LLDP, File and Printer Sharing bindings | off | Default | Quieter and safer LAN. Other PCs cannot open files or printers shared from this one, and it disappears from network maps |
 | NetBIOS over TCP/IP | off | Default | Legacy broadcasts (kept on domain PCs) |
@@ -271,12 +278,14 @@ It shows processes, running services, RAM, CPU load, context switches, interrupt
 | `scripts\Audit.ps1 [-Html] [-Json] [-OutputFolder <folder>]` | Read-only report |
 | `scripts\Audit.ps1 -Compare <before.json> [-With <after.json>]` | Compare two reports |
 | `scripts\Audit.ps1 -Save <name>`, `-Compare <a>,<b>` | Measure the background load, compare two measurements |
+| `scripts\Audit.ps1 -Connection` | Where does lag come from? |
 | `scripts\All.ps1 [-Extended] [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-KeepStartup <names>] [-DefenderExclusion] [-Hags] [-SkipApps] [-Preview]` | Every step |
 | `scripts\Services.ps1 [-Extended] [-KeepWifi] [-KeepBluetooth] [-KeepPrinter]` | Services |
 | `scripts\Tweaks.ps1 [-Extended] [-KeepOneDrive]` | Registry tweaks |
 | `scripts\Tasks.ps1 [-Extended] [-KeepOneDrive] [-KeepStartup <names>]` | Scheduled tasks + startup apps |
 | `scripts\Network.ps1 [-Extended]` | Network adapters |
 | `scripts\CS2.ps1 [-Extended] [-DefenderExclusion]` | cs2.exe; optional Defender exclusion |
+| `scripts\Svchost.ps1` | svchost grouping only (also part of `-Extended`) |
 | `scripts\GPU.ps1 [-Hags]` | GPU report; optional GPU scheduling |
 | `scripts\Apps.ps1 [-Extended] [-KeepOneDrive]` | App removal |
 | `scripts\Restore.ps1 [-Retired] [-BackupFile <path>]` | Undo |
@@ -303,12 +312,15 @@ CS-FPS-OS runs as administrator, so it is built to be safe to run and safe to un
 - **This PC becomes a CS2 machine.** With the default set you lose:
   - Remote Desktop to this PC, and remote management
   - file and printer sharing from this PC
-  - mobile hotspot, and casting/discovery over UPnP
+  - mobile hotspot, casting/discovery over UPnP, and probably internet inside WSL2, Windows Sandbox and Hyper-V
+  - printing to PDF when no real printer is installed (`-KeepPrinter` keeps it)
+  - the command history of Win+R and the search history of File Explorer
   - location and "find my device"
   - Xbox network sign-in (Game Pass, Minecraft and others need it)
   - Widgets, Copilot, Teams and the other removed apps
   - startup of apps that are not on the keep list
 - With `-Extended` you also lose what the [table above](#-default-and-extended) lists.
+- **Windows Home:** Microsoft documents the "no drivers from Windows Update" and active hours policies only for Pro and higher. Set your active hours in Settings as well.
 - **Not supported:** Windows Insider builds (FACEIT does not support them).
 - **Windows version:** FACEIT still accepts Windows 10, but [only 22H2 with Extended Security Updates, and only until October 2027](https://support.faceit.com/hc/en-us/articles/23117181142556). Windows 11 **24H2 Home and Pro** [no longer get updates](https://learn.microsoft.com/windows/release-health/windows11-release-information): install 25H2 or 26H2. **Audit** checks this.
 - **Work or school PCs:** domain logon is detected and kept, but ask your IT department first.
@@ -320,6 +332,6 @@ CS-FPS-OS runs as administrator, so it is built to be safe to run and safe to un
 
 - FACEIT: [Windows requirements](https://support.faceit.com/hc/en-us/articles/23117181142556), [security requirements](https://support.faceit.com/hc/en-us/articles/12452232454940-Enabling-Security-Requirements), [missing updates](https://support.faceit.com/hc/en-us/articles/360014237719), [kernel modified](https://support.faceit.com/hc/en-us/articles/360014174880), [forbidden drivers](https://support.faceit.com/hc/en-us/articles/360014237259), [service cannot be started](https://support.faceit.com/hc/en-us/articles/360014177880)
 - Microsoft: [Windows 11 releases](https://learn.microsoft.com/windows/release-health/windows11-release-information), [supported Windows versions](https://learn.microsoft.com/windows/release-health/supported-versions-windows-client), [Home/Pro lifecycle](https://learn.microsoft.com/lifecycle/products/windows-11-home-and-pro), [Enterprise lifecycle](https://learn.microsoft.com/lifecycle/products/windows-11-enterprise-and-education), [display modes](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-enumdisplaysettingsw), [svchost grouping](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring), [per-user services](https://learn.microsoft.com/windows/application-management/per-user-services-in-windows), [service guidance](https://learn.microsoft.com/windows/iot/iot-enterprise/optimize/services), [MMCSS](https://learn.microsoft.com/windows/win32/procthread/multimedia-class-scheduler-service), [GPU scheduling](https://devblogs.microsoft.com/directx/hardware-accelerated-gpu-scheduling/), [GPU scheduling support flags](https://learn.microsoft.com/windows-hardware/drivers/ddi/d3dkmdt/ns-d3dkmdt-d3dkmt_wddm_2_7_caps), [windowed game optimizations](https://support.microsoft.com/topic/3f006843-2c7e-4ed0-9a5e-f9389e535952)
-- Community research: [valleyofdoom/PC-Tuning](https://github.com/valleyofdoom/PC-Tuning), [ChrisTitusTech/winutil](https://github.com/ChrisTitusTech/winutil), [ntdevlabs/tiny11builder](https://github.com/ntdevlabs/tiny11builder), [Raphire/Win11Debloat](https://github.com/Raphire/Win11Debloat)
+- Community research: [valleyofdoom/PC-Tuning](https://github.com/valleyofdoom/PC-Tuning), [ChrisTitusTech/winutil](https://github.com/ChrisTitusTech/winutil), [ntdevlabs/tiny11builder](https://github.com/ntdevlabs/tiny11builder), [Raphire/Win11Debloat](https://github.com/Raphire/Win11Debloat). The idea for the hardware checks and the connection test came from [licaNy/licanyfps-optimizer](https://github.com/licaNy/licanyfps-optimizer); no code or settings were taken from it
 
 <sub>Not affiliated with Valve or FACEIT. Counter-Strike is a trademark of Valve Corporation. The icon comes from Simple Icons.</sub>
