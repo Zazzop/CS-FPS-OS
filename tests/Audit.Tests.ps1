@@ -17,7 +17,7 @@ Describe 'Audit data' {
         }
         $data.System.Processes | Should -BeGreaterThan 0
         $data.System.TopProcesses.Count | Should -BeGreaterThan 0
-        @($data.Hardware.PSObject.Properties).Count | Should -Be 10
+        @($data.Hardware.PSObject.Properties).Count | Should -Be 8
         $data.Faceit.Count | Should -BeGreaterThan 3
     }
     It 'uses only the four known states' {
@@ -181,5 +181,18 @@ Describe 'Read-only' {
     It 'leaves the backup folder as it was' {
         # $backupBefore was taken before BeforeAll collected the real report.
         Test-Path "$env:ProgramData\CS-FPS-OS" | Should -Be $backupBefore
+    }
+}
+
+Describe 'Audit regressions' {
+    It 'prints to the end when Defender has no exclusions and no device is faulty (stopped the report up to 1.2.0)' {
+        InModuleScope CSFPSOS {
+            Mock Test-CsAdmin { $true }; Mock Get-CsUserMismatch { }; Mock Get-CsFaultyDevices { }
+            Mock Get-MpPreference { [pscustomobject]@{ ExclusionPath = $null } }
+            { Show-CsAuditPrivate } | Should -Not -Throw
+        }
+    }
+    It 'survives a grouping threshold that another tool stored as text' {
+        InModuleScope CSFPSOS { Test-CsGroupingSet 'ffffffff' 16561496 | Should -BeFalse; Test-CsGroupingSet ([byte[]](1, 2)) 16561496 | Should -BeFalse }
     }
 }

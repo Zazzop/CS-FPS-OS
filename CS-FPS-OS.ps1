@@ -34,15 +34,19 @@ $menu = @(
     @{ Key = '1'; Script = 'Audit';    Text = 'Audit         process count, RAM, hardware, GPU, displays, startup, network, FACEIT readiness (read-only)' }
     @{ Key = 'H'; Script = 'Audit';    Text = 'Audit report  same, and saves it to the Desktop as HTML + JSON'; Args = @{ Html = $true; Json = $true } }
     @{ Key = 'S'; Script = 'Audit';    Text = 'Snapshot      measure the background load, before and after (read-only, 1 minute)'; Ask = 'Snapshot' }
+    @{ Key = 'N'; Script = 'Audit';    Text = 'Net test      does lag come from home, the provider or the way to the CS2 servers? (read-only, 30 seconds)'; Args = @{ Connection = $true } }
     @{ Key = 'P'; Script = 'All';      Text = 'Preview ALL   show every change Apply ALL would make (changes nothing)'; Args = @{ Preview = $true }; Extended = $true }
     @{ Key = '2'; Script = 'All';      Text = 'Apply ALL     every step below (3-8)'; Confirm = $true; Extended = $true }
     @{ Key = '3'; Script = 'Services'; Text = 'Services      disable services a CS2 PC does not need (hardware-aware)'; Confirm = $true; Extended = $true }
-    @{ Key = '4'; Script = 'Tweaks';   Text = 'Tweaks        telemetry, suggestions, Widgets, Game Bar recording, mouse, Sticky Keys prompt, looks'; Confirm = $true; Extended = $true }
+    @{ Key = '4'; Script = 'Tweaks';   Text = 'Tweaks        telemetry, suggestions, Game Bar recording, mouse, Sticky Keys prompt, looks'; Confirm = $true; Extended = $true }
     @{ Key = '5'; Script = 'Tasks';    Text = 'Tasks         scheduled tasks + startup apps' ; Confirm = $true; Extended = $true }
     @{ Key = '6'; Script = 'Network';  Text = 'Network       adapter power saving off, NetBIOS/discovery/file sharing off'; Confirm = $true; Extended = $true }
     @{ Key = '7'; Script = 'CS2';      Text = 'CS2           high-performance GPU (for PCs with two GPUs)'; Confirm = $true; Extended = $true }
     @{ Key = 'G'; Script = 'GPU';      Text = 'GPU           turn on hardware-accelerated GPU scheduling if supported (optional, reboot)'; Confirm = $true; Args = @{ Hags = $true } }
+    @{ Key = 'M'; Script = 'Svchost';  Text = 'Merge svchost fewer svchost.exe in Task Manager, nothing else (less isolation, no FPS, restart)'; Confirm = $true }
     @{ Key = '8'; Script = 'Apps';     Text = 'Apps          remove ~30 built-in apps (NOT undoable)'; Confirm = $true; Hard = $true; Extended = $true }
+    @{ Key = 'C'; Script = 'Clean';    Text = 'Clean         temp files older than a day, DNS cache (NOT undoable)'; Confirm = $true }
+    @{ Key = 'F'; Script = 'Clean';    Text = 'Fresh shaders same, plus the NVIDIA/AMD/Intel/CS2 shader caches: after a new driver, or with constant stutter (stutters MORE at first)'; Confirm = $true; Args = @{ Shaders = $true } }
     @{ Key = '9'; Script = 'Restore';  Text = 'Restore       undo everything CS-FPS-OS changed (except removed apps)'; Confirm = $true }
     @{ Key = 'R'; Script = 'Restore';  Text = 'Restore old   undo only what older versions changed and this one no longer does'; Confirm = $true; Args = @{ Retired = $true } }
 )
@@ -53,7 +57,7 @@ $extendedCosts = @(
     'svchost grouping:         fewer processes in Task Manager, less isolation between services, no FPS'
     'Crash reports, diagnostics off: troubleshooters stop working, crashes are harder to explain'
     'Connected devices, clipboard:   no Night light, Phone Link, Win+V history'
-    'Smart card, SysMain, background Store apps off (no notifications from Store apps)'
+    'SysMain, background Store apps off (no notifications from Store apps)'
     'Network:                  interrupt moderation off, DSCP 46 for cs2.exe'
     'CS2:                      fullscreen optimizations off'
     'Apps (NOT undoable):      OneDrive, Xbox Game Bar, Outlook, Sticky Notes, Camera, Clipchamp, To Do, Phone Link...'

@@ -6,6 +6,7 @@
     Audit.ps1 -Compare before.json [-With after.json]  compare a saved report with this PC now, or with a second report
     Audit.ps1 -Save before                             measure the background load for a minute and store it (reboot and wait 5 minutes first)
     Audit.ps1 -Compare before,after                    print two of those measurements side by side
+    Audit.ps1 -Connection                              ping router, internet and the nearest CS2 servers for 20 seconds: where does lag come from?
 #>
 [CmdletBinding(DefaultParameterSetName = 'Report')]
 param(
@@ -16,10 +17,12 @@ param(
     [Parameter(ParameterSetName = 'Compare')][string]$With,
     [Parameter(ParameterSetName = 'Save', Mandatory)][string]$Save,
     [Parameter(ParameterSetName = 'Save')][int]$Windows = 12,
-    [Parameter(ParameterSetName = 'Save')][int]$Seconds = 5
+    [Parameter(ParameterSetName = 'Save')][int]$Seconds = 5,
+    [Parameter(ParameterSetName = 'Connection', Mandatory)][switch]$Connection
 )
 Import-Module (Join-Path $PSScriptRoot '..\src\CSFPSOS.psm1') -Force -DisableNameChecking
-if ($Save) { Save-CsSnapshot -Name $Save -Windows $Windows -Seconds $Seconds }
+if ($Connection) { Test-CsConnection }
+elseif ($Save) { Save-CsSnapshot -Name $Save -Windows $Windows -Seconds $Seconds }
 elseif ($Compare -like '*.json') {
     # A report file. Names of measurements have no dot, so the two cannot be mixed up.
     if ($Compare.Count -ne 1) { throw 'Give the second report with -With: -Compare before.json -With after.json' }

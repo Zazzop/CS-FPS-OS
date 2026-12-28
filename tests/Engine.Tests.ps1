@@ -144,3 +144,18 @@ Describe 'Engine' {
         }
     }
 }
+
+Describe 'Startup apps and the profile folder' {
+    It 'a user called Asus does not keep every app, their choice with -KeepStartup still counts' {
+        InModuleScope CSFPSOS {
+            Mock Get-CsTaskTargets { }; Mock Get-CsUserMismatch { }; Mock Get-CsRegState { @{ Existed = $false; Kind = $null; Value = $null } }
+            Mock Get-CsStartupEntries {
+                [pscustomobject]@{ Name = 'Spotify'; Target = 'C:\Users\Asus\AppData\Roaming\Spotify\Spotify.exe'; Approved = 'HKCU:\x'; Off = $false }
+                [pscustomobject]@{ Name = 'LGHUB'; Target = 'C:\Program Files\LGHUB\lghub.exe'; Approved = 'HKCU:\x'; Off = $false }
+            }
+            $p = Get-CsProfile
+            @(Step-Tasks $p @{} 6>$null | Where-Object List -eq 'Registry' | ForEach-Object { $_.Entry.Name }) | Should -Be @('Spotify')
+            @(Step-Tasks $p @{ KeepStartup = @('Spotify') } 6>$null | Where-Object List -eq 'Registry').Count | Should -Be 0
+        }
+    }
+}

@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.3.0 (2026-12-28)
+
+### If you used version 1.2.0 or older
+Run `scripts\Restore.ps1 -Retired` (or **[R]** in the menu). It undoes only what this version no longer changes.
+
+### Added
+- **[M]** in the menu, or `scripts\Svchost.ps1`: svchost grouping without the rest of the Extended set. Restore undoes it.
+- Audit shows what the process count is made of (svchost, other Windows, drivers and apps), whether svchost grouping is on, and when it is set but still waits for a restart.
+- Audit looks for what really costs FPS: memory without XMP/EXPO, one memory module, a processor or memory limit in msconfig, hard disks, full drives, old graphics drivers, devices without a driver. Report only.
+- **[N]** or `Audit.ps1 -Connection`: pings router, internet and the three nearest CS2 relays and says where lag starts.
+- **[C]** or `scripts\Clean.ps1`: deletes temp files older than a day and empties the DNS cache. **[F]** or `-Shaders` also empties the shader caches, for use after a new driver or with constant stutter.
+- Audit: IOMMU (DMA protection), which FACEIT asks more and more players for.
+
+### No longer changed (Restore still undoes them)
+- `dot3svc`, `IpxlatCfgSvc`, `ConsentUxUserSvc`, `DevicePickerUserSvc`, `DevicesFlowUserSvc`, `stisvc`, `WiaRpc`, `XboxGipSvc` and the smart card services: on-demand, so nothing was saved, and each could break something.
+- The Widgets policy: Windows refuses the write from PowerShell, so the step reported a failure. The Apps step removes Widgets.
+- Device census tasks. Blocking phone linking (`EnableMmx`) moved to Extended.
+
+### Fixed
+- **Audit as administrator stopped with an error at the end when Defender had no exclusions, so [H] saved no report.**
+- Logitech G HUB was switched off at sign-in. More antivirus, VPN, cooling and headset software is kept too.
+- A Windows account called Asus, MSI, Lenovo... kept every startup app.
+- `fdPHost` stays on when there is a printer: network printers are found through it.
+- When another account elevates, or the kind of disk is unknown, the printer services and SysMain stay on.
+- An app that could only be removed for one account is reported as such.
+- README: "35-45 processes" and "17-21 svchost" with `-Extended` were not measured on Windows 11. The numbers now come from a calculation on one Windows 11 laptop and say so.
+- After applying, the program asks for Restart instead of "reboot": Shut down does not restart the services when Fast Startup is on.
+
 ## 1.2.0 (2026-12-24)
 
 ### If you used version 1.1.0 or older

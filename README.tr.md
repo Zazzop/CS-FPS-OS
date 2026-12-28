@@ -27,11 +27,11 @@ Bu yüzden *"missing security updates"*, TPM ya da HVCI hatası vermez.
 
 | | Normal Windows 11 | Varsayılan | `-Extended` ile |
 |---|---|---|---|
-| `svchost.exe` | [yaklaşık 67-74](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring) | birkaç tane daha az | [yaklaşık 17-21](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring) |
-| Boştaki tüm işlemler | 130-160 | henüz ölçülmedi | genellikle 35-45 (Defender açık) |
+| `svchost.exe`, Windows 11 yüklü bir test laptopu | 87 | yaklaşık 76 (hesap) | yeniden başlatınca yaklaşık 41 (hesap) |
+| Boştaki tüm işlemler | çoğu zaman 130 ve üzeri | ölçülmedi | ölçülmedi |
 | FACEIT AC | çalışır | **çalışır** | **çalışır** |
 
-*İşlem sayıları tipik değerlerdir, garanti değildir. Ekran kartı, ses ve fare/klavye yazılımları kendi işlemlerini ekler. Daha küçük bir sayı daha derli toplu bir sistem demektir, daha hızlı bir oyun demek değildir.*
+*Ulaşılması gereken sabit bir sayı yok. Düşüşün çoğu svchost birleştirmeden gelir; o da yalnızca `-Extended` ve **[M]** içindedir. Ekran kartı, ses, Steam, FACEIT ve fare/klavye yazılımları kendi işlemlerini ekler, CS-FPS-OS bunları kaldırmaz. Bu sayfanın eski hâli toplam 35-45 işlem diyordu: bu hiç ölçülmemişti ve [Microsoft'un Windows 10 1703 sayılarına](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring) dayanıyordu. Senin sayının nelerden oluştuğunu **Audit** gösterir. Daha küçük bir sayı daha derli toplu bir sistem demektir, daha hızlı bir oyun demek değildir.*
 
 ## ⚡ Kurulum
 
@@ -44,7 +44,7 @@ if ((Get-FileHash $z -Algorithm SHA256).Hash -ne $sha) { Remove-Item $z; throw '
 Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS-OS.ps1"
 ```
 
-Yenilikler için [değişiklik günlüğüne](CHANGELOG.md) bak. **v1.1.0 ya da daha eski bir sürümden mi geliyorsun?** Önce [Artık değiştirilmeyenler](#artık-değiştirilmeyenler) bölümünü oku.
+Yenilikler için [değişiklik günlüğüne](CHANGELOG.md) bak. **v1.2.0 ya da daha eski bir sürümden mi geliyorsun?** Önce [Artık değiştirilmeyenler](#artık-değiştirilmeyenler) bölümünü oku.
 
 Komut sabit bir sürümü indirir. Dosyanın SHA-256 değeri eşleşmezse çalıştırmayı reddeder ([sürüm notları](https://github.com/Zazzop/CS-FPS-OS/releases/latest)).
 
@@ -54,15 +54,19 @@ Ya da ZIP'i [Releases](https://github.com/Zazzop/CS-FPS-OS/releases/latest) sayf
 [1] Audit         işlem sayısı, RAM, donanım, ekran kartı, ekranlar, başlangıç, ağ, FACEIT uygunluğu (salt okunur)
 [H] Audit report  aynısı; ayrıca masaüstüne HTML + JSON olarak kaydeder
 [S] Snapshot      arka plan yükünü ölç, önce ve sonra (salt okunur, 1 dakika)
+[N] Net test      gecikme evden mi, sağlayıcıdan mı, CS2 sunucularına giden yoldan mı? (salt okunur, 30 saniye)
 [P] Preview ALL   Apply ALL'ın yapacağı her değişikliği göster (hiçbir şeyi değiştirmez)
 [2] Apply ALL     aşağıdaki tüm adımlar (3-8)
 [3] Services      CS2 bilgisayarının ihtiyaç duymadığı servisleri kapat (donanıma göre)
-[4] Tweaks        telemetri, öneriler, Widgets, Game Bar kaydı, fare, Yapışkan Tuşlar penceresi, görünüm
+[4] Tweaks        telemetri, öneriler, Game Bar kaydı, fare, Yapışkan Tuşlar penceresi, görünüm
 [5] Tasks         zamanlanmış görevler + başlangıç uygulamaları
 [6] Network       adaptör güç tasarrufu kapalı, NetBIOS/keşif/dosya paylaşımı kapalı
 [7] CS2           yüksek performanslı GPU (iki GPU'lu bilgisayarlar için)
 [G] GPU           destekleniyorsa donanım hızlandırmalı GPU zamanlamasını aç (isteğe bağlı, yeniden başlatma ister)
+[M] Merge svchost Görev Yöneticisi'nde daha az svchost.exe, başka hiçbir şey (daha az yalıtım, FPS yok, yeniden başlatma)
 [8] Apps          ~30 hazır uygulamayı kaldır (GERİ ALINAMAZ)
+[C] Clean         bir günden eski geçici dosyalar, DNS önbelleği (GERİ ALINAMAZ)
+[F] Fresh shaders aynısı, artı shader önbellekleri (ilk başta DAHA ÇOK takılır)
 [9] Restore       CS-FPS-OS'un yaptığı her şeyi geri al (kaldırılan uygulamalar hariç)
 [R] Restore old   yalnızca eski sürümlerin değiştirip bu sürümün artık değiştirmediklerini geri al
 [E] Extended set  aç/kapat: kanıtlanmamış ya da bir özelliğe mal olan değişiklikleri de ekler
@@ -71,7 +75,9 @@ Ya da ZIP'i [Releases](https://github.com/Zazzop/CS-FPS-OS/releases/latest) sayf
 
 Her menü seçeneği [`scripts/`](scripts) klasöründeki bir betiği çalıştırır. Her adım kendi yedeğini alır, bu yüzden adımları tek tek de çalıştırabilirsin.
 
-**Sıra:** Audit → **Preview ALL** → Apply ALL (ya da istediğin adımlar) → **yeniden başlat** → Audit.
+**Sıra:** Audit → **Preview ALL** → Apply ALL (ya da istediğin adımlar) → **Yeniden başlat** → Audit.
+
+Kapatıp açma, **Yeniden başlat**'ı seç: Hızlı Başlangıç açıkken kapatmak Windows servislerini baştan başlatmaz ve svchost birleştirme etkinleşmez. Böyle olursa Audit bunu söyler.
 
 Her adım betiği `-Preview` seçeneğini de kabul eder. Aynı algılamayı çalıştırır ve yapacağı her değişikliği listeler, ama hiçbir şey yazmaz.
 
@@ -86,6 +92,8 @@ Audit hiçbir şeyi değiştirmez. Sonucu dosyaya kaydedebilir ve iki sonucu kar
 ```
 
 - Karşılaştırma, arka plan yükünü (işlem, servis, RAM) ve değişen kontrolleri gösterir. FPS ölçmez.
+- **FPS'i gerçekten düşürenler:** Audit şunlara da bakar: XMP/EXPO'su kapalı bellek, tek bellek modülü, msconfig'de unutulmuş işlemci sınırı, sabit diskteki Windows ya da CS2, dolmak üzere olan disk, bir yıldan eski ekran kartı sürücüsü ve sürücüsüz cihazlar. Hiçbir ayar bunların yerini tutmaz, önce bunları düzelt.
+- `Audit.ps1 -Connection` (**[N]**) modemine, 1.1.1.1'e ve en yakın üç CS2 sunucusuna 20 saniye ping atar ve gecikmenin nerede başladığını söyler. Sunucu listesini Valve'den (`api.steampowered.com`) indirir; bilgisayardan başka bir şey çıkmaz.
 - Monitör en yüksek yenileme hızında çalışmıyorsa, Oyun Modu kapalıysa ya da Windows sürümün artık güvenlik güncellemesi almıyorsa Audit uyarır ([Microsoft'un destek tarihleri](https://learn.microsoft.com/windows/release-health/supported-versions-windows-client)).
 - Dosyalarda bilgisayar adı, kullanıcı adı veya adres yer almaz. İşlem, başlangıç uygulaması ve ağ bağdaştırıcısı adları vardır; paylaşmadan önce göz at.
 - Yönetici olarak çalıştır. Yoksa Secure Boot, TPM ve önyükleme ayarları atlanır.
@@ -96,20 +104,20 @@ Audit hiçbir şeyi değiştirmez. Sonucu dosyaya kaydedebilir ve iki sonucu kar
 
 | Alan | Varsayılan | Extended'ın eklediği | Extended'ın bedeli |
 |---|---|---|---|
-| **Servisler** | En fazla 84 servis. Çoğu yalnızca gerektiğinde başlar ve zaten çalışmıyordur: telemetri (DiagTrack), Xbox ağ servisleri, Uzak Masaüstü ve uzak kayıt defteri, WinRM, dosya paylaşım sunucusu, UPnP/SSDP, IP Helper, mobil etkin nokta, P2P, haritalar, konum, telefon, cüzdan ve aşağıdaki donanım grupları | En fazla 17: arama dizinleyici, SysMain, hata raporları (WER), tanılama (DPS), bağlı cihazlar, pano geçmişi, medya paneli, akıllı kart, WSL dosya erişimi | Başlat, Dosya Gezgini ve Outlook'ta arama yavaşlar ya da eksik sonuç verir. CS2 veya bir sürücü çökünce rapor oluşmaz. Sorun gidericiler çalışmaz. Gece ışığı, Phone Link, `Win+V` geçmişi ve akıllı kartla oturum açma gider |
-| **Kayıt defteri** | Telemetri "yalnızca gerekli" düzeyinde; reklam, öneri, arama kutusu, Widgets, Recall verisi ve Game DVR yok; Oyun Modu açık; fare ivmesi kapalı; Yapışkan Tuşlar penceresi yok; etkin saatler; animasyon ve saydamlık yok | svchost birleştirme (`SvcHostSplitThresholdInKB`), Store uygulamaları arka planda çalışamaz, `SystemResponsiveness = 10`, OneDrive eşitlemesi kapalı | **Servisler arasında daha az yalıtım** (biri çökünce birkaçı birden gider): Microsoft bunları [güvenilirlik ve güvenlik için](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring) ayırdı. Store uygulamalarından bildirim gelmez |
-| **Zamanlanmış görevler** | 12 görev: CEIP, geri bildirim, disk tanılama, haritalar, başlangıç istatistikleri | Hata raporu kuyruğu, cihaz sayımı, OneDrive görevleri | Yukarıya bak |
+| **Servisler** | En fazla 76 servis. Çoğu yalnızca gerektiğinde başlar ve zaten çalışmıyordur: telemetri (DiagTrack), Xbox ağ servisleri, Uzak Masaüstü ve uzak kayıt defteri, WinRM, dosya paylaşım sunucusu, UPnP/SSDP, IP Helper, mobil etkin nokta, P2P, haritalar, konum, telefon, cüzdan ve aşağıdaki donanım grupları | En fazla 13: arama dizinleyici, SysMain, hata raporları (WER), tanılama (DPS), bağlı cihazlar, pano geçmişi, medya paneli, WSL dosya erişimi | Başlat, Dosya Gezgini ve Outlook'ta arama yavaşlar ya da eksik sonuç verir. CS2 veya bir sürücü çökünce rapor oluşmaz. Sorun gidericiler çalışmaz. Gece ışığı, Phone Link ve `Win+V` geçmişi gider |
+| **Kayıt defteri** | Telemetri "yalnızca gerekli" düzeyinde; reklam, öneri, arama kutusu, Recall verisi ve Game DVR yok; Oyun Modu açık; fare ivmesi kapalı; Yapışkan Tuşlar penceresi yok; etkin saatler; animasyon ve saydamlık yok | svchost birleştirme (`SvcHostSplitThresholdInKB`), Store uygulamaları arka planda çalışamaz, `SystemResponsiveness = 10`, OneDrive eşitlemesi kapalı, telefona bağlanma yok | **Servisler arasında daha az yalıtım** (biri çökünce birkaçı birden gider): Microsoft bunları [güvenilirlik ve güvenlik için](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring) ayırdı. Store uygulamalarından bildirim gelmez |
+| **Zamanlanmış görevler** | 12 görev: CEIP, geri bildirim, disk tanılama, haritalar, başlangıç istatistikleri | Hata raporu kuyruğu, OneDrive görevleri | Yukarıya bak |
 | **Başlangıç uygulamaları** | Run anahtarları ve Başlangıç klasörleri, Görev Yöneticisi'nin yaptığı şekilde kapatılır. Açık kalanlar: Steam, FACEIT, sesli sohbet, ekran kartı/ses/kulaklık/çevre birimi yazılımları, touchpad sürücüleri, OEM fan ve güç araçları, antivirüs, VPN, şifre yöneticileri, yayın araçları ve OneDrive. `-KeepStartup 'Spotify,Notion'` ile daha fazlası açık kalır | OneDrive de kapanır | OneDrive başlamaz |
 | **Ağ adaptörü** | Güç tasarrufu kapalı, RSS açık, keşif, dosya paylaşımı ve NetBIOS kapalı | Interrupt Moderation kapalı, `cs2.exe` için DSCP 46 | İndirme sırasında daha fazla CPU kullanımı. Bazı ağ cihazları [işaretli paketlerle sorun çıkarır](https://learn.microsoft.com/en-us/gaming/gdk/_content/gc/networking/overviews/qos-packet-tagging) |
 | **CS2** | Yüksek performanslı GPU | Tam ekran iyileştirmeleri kapalı | Alt-Tab yavaşlar, oyunun üstünde katman (overlay) görünmez |
-| **Uygulamalar (GERİ ALINAMAZ)** | Sana ait veri tutmayan yaklaşık 30 uygulama: Copilot, Widgets, Teams, Bing uygulamaları, Solitaire, Office merkezi, Xbox uygulaması, Haritalar, Dev Home, Geri Bildirim Merkezi, Hızlı Yardım... | OneDrive, Xbox Game Bar, Outlook, Posta, Yapışkan Notlar, OneNote, To Do, Clipchamp, Power Automate, Kamera, Saat, Ses Kaydedici, Medya Oynatıcı, Phone Link, Yardım Al | **Yalnızca bu uygulamalarda duran notlar, posta hesapları, kayıtlar ve projeler kaybolabilir** |
+| **Uygulamalar (GERİ ALINAMAZ)** | Sana ait veri tutmayan yaklaşık 30 uygulama: Copilot, Widgets, Teams, Bing uygulamaları, Solitaire, Office merkezi, Xbox uygulaması, Haritalar, Dev Home, Geri Bildirim Merkezi, Hızlı Yardım... | OneDrive, Xbox Game Bar, Outlook, Posta, Yapışkan Notlar, OneNote, To Do, Clipchamp, Power Automate, Kamera, Saat, Ses Kaydedici, Medya Oynatıcı, Phone Link, Yardım Al | **Yalnızca bu uygulamalarda duran notlar, posta hesapları, kayıtlar ve projeler kaybolabilir**. Xbox Game Bar yokken Windows "ms-gamingoverlay" bağlantısı için uygulama sorabilir: Store'dan yeniden kur (9NZKPSTSNW4P) |
 
 `-Extended` ile birlikte `-KeepOneDrive` verirsen OneDrive kalır. Masaüstü, Belgeler ya da Resimler klasörün OneDrive'a yedekleniyorsa zaten kaldırılmaz.
 Otomatik uygulama kurulumunu engelleyen ilkeler (`CloudContent`) yalnızca Enterprise ve Education sürümlerinde işler; Home ve Pro'da işi kullanıcıya özel değerler yapar.
 
 ### Artık değiştirilmeyenler
 
-Eski sürümler (v1.1.0 dahil) aşağıdakileri de değiştiriyordu. Bu sürüm onlara dokunmaz, Restore ise hâlâ geri alabilir. **Eski bir sürüm kullandıysan** `scripts\Restore.ps1 -Retired` (menüde **[R]**) çalıştır: yalnızca bunları geri alır. Eski sürümlerin sormadan uyguladığı diğer şeyler (Extended'ın çoğu) kalır. Bugünkü varsayılan sete geçmek için: tam Restore, yeniden başlatma, sonra yeniden uygulama.
+Eski sürümler (v1.1.0 dahil, son iki satırda v1.2.0 dahil) aşağıdakileri de değiştiriyordu. Bu sürüm onlara dokunmaz, Restore ise hâlâ geri alabilir. **Eski bir sürüm kullandıysan** `scripts\Restore.ps1 -Retired` (menüde **[R]**) çalıştır: yalnızca bunları geri alır. Eski sürümlerin sormadan uyguladığı diğer şeyler (Extended'ın çoğu) kalır. Bugünkü varsayılan sete geçmek için: tam Restore, yeniden başlatma, sonra yeniden uygulama.
 
 | Ayar | Neden çıkarıldı |
 |---|---|
@@ -120,6 +128,9 @@ Eski sürümler (v1.1.0 dahil) aşağıdakileri de değiştiriyordu. Bu sürüm 
 | "Oturum açıkken yeniden başlatma" ilkesi | [Windows 11 için geçerli değil](https://learn.microsoft.com/windows/deployment/update/waas-restart). Yerine etkin saatler geldi |
 | Large Send Offload ve Flow Control'ü kapatmak | Microsoft'un düşük gecikme önerisi [send offload'ı açık bırakmaktır](https://learn.microsoft.com/en-us/windows-server/networking/technologies/network-subsystem/net-sub-performance-tuning-nics). Akış denetimi olmadan dolan kuyruk paket düşürür |
 | `StartupDelayInMSec`, `VisualFXSetting`, Cortana, Sohbet ve Copilot ilkeleri, karma gerçeklik servisleri, tetikleyicisi olmayan görevler | Güncel Windows'ta etkisi yok ya da artık bulunmuyor |
+
+| v1.2.0 dahil: kablolu 802.1X, yalnızca IPv6 ağlarda çeviri, izin pencereleri, ekran yansıtma, tarayıcı, Xbox aksesuarı ve akıllı kart servislerini kapatmak | Gerektiğinde başladıkları için kapatmak bir şey kazandırmıyordu; yurtta interneti kesebilir, tarayıcıyı, oyun kolunu ya da e-imza çubuğunu durdurabilirdi |
+| v1.2.0 dahil: Widgets ilkesi (`AllowNewsAndInterests`), cihaz sayımı görevleri | Windows bu yazmayı PowerShell'den kabul etmiyor; Widgets'ı zaten Apps adımı kaldırır. Windows Update yeni sürüm sunarken cihaz sayımını kullanır |
 
 ### Tek bir PC için değil, tüm oyuncu bilgisayarları için
 
@@ -132,10 +143,8 @@ Servis grupları yalnızca bilgisayarın onlara ihtiyacı yoksa kapanır. Neyin 
 | Wi-Fi / WWAN | Devre dışı bırakılmamış bir kablosuz adaptör varsa **veya** bilgisayar laptopsa |
 | Sensörler | Laptopsa (otomatik parlaklık, ekran döndürme) |
 | Kalem servisi | Dokunmatik ekran ya da kalem varsa |
-| Xbox aksesuar servisi | Xbox kolu ya da kablosuz adaptörü takılıysa |
 | Game Bar, kayıt servisi ve ilkeleri | İşlemci çift CCD'li bir X3D ise (aşağıda) |
-| SysMain (Extended) | Windows sabit diskteyse (önbellek HDD'de işe yarar) |
-| Akıllı kart (Extended) | Akıllı kart okuyucu ya da güvenlik anahtarı takılıysa |
+| SysMain (Extended) | Windows sabit diskteyse ya da disk türü bilinmiyorsa (önbellek HDD'de işe yarar) |
 | Netlogon, NetBIOS | Bilgisayar şirket/okul etki alanına bağlıysa |
 
 Bir denetim çalışmazsa o grup açık kalır.
@@ -234,6 +243,20 @@ FACEIT AC bunların çoğunu denetler, kalanı da Windows'a gerekir.
 | Process Lasso, CPU affinity | CS2 iş parçacıklarını kendisi yerleştirir. Bir CS2 geliştiricisi [bu programı kullanmamalarını istedi](https://cybersport.metaratings.ru/news/razrabotchik-cs2-prosit-igrokov-ne-ispolzovat-programmu-process-lasso-386276/) |
 | "FPS için" VBS/HVCI kapatmak | Bulduğumuz iki 2026 CS2 testinde ortalama FPS'te yaklaşık %2-3; karşılığında daha az güvenlik, ayrıca FACEIT oynatmayabilir |
 
+## 🧹 Temizlik
+
+`scripts\Clean.ps1` (**[C]**) bir günden eski geçici dosyaları siler ve DNS önbelleğini boşaltır. Apply ALL'ın parçası değildir; `-Preview` ne kadar yer açılacağını gösterir.
+
+`scripts\Clean.ps1 -Shaders` (**[F]**) ayrıca NVIDIA, AMD, Intel, Windows ve CS2 shader önbelleklerini boşaltır.
+
+| | Ne zaman işe yarar | Ne yapmaz |
+|---|---|---|
+| Geçici dosyalar | Windows diski dolmak üzereyse | Boş yeri olan diskte FPS kazandırmaz |
+| DNS önbelleği | Adresi değişen bir site ya da sunucu bulunamıyorsa | Ping'i düşürmez: maç sırasında DNS kullanılmaz |
+| Shader önbellekleri | Yeni ekran kartı sürücüsünden sonra sürekli takılma, bozuk doku ya da çökme varsa | **Düzenli yapılacak bir temizlik değildir.** Takılmayı bu önbellek önler. Silinince CS2 ve diğer oyunlar shader'lar yeniden derlenene kadar daha çok takılır; dereceli maçtan önce birkaç harita oyna |
+
+Kullanılan dosyalar kalır, bağlantılar asla izlenmez. Önbellek sık doluyorsa NVIDIA Denetim Masası'nda *Gölgelendirici Önbellek Boyutu*nu 10 GB ya da üstüne ayarla.
+
 ## ↩️ Geri alma
 
 Menü → **[9] Restore**. Tüm çalıştırmalar en yeniden başlayarak geri alınır. Şunlar eski haline döner:
@@ -274,14 +297,17 @@ Restore her yedeği kullanmadan önce denetler; ayrıntı için [Güvenlik](#-g�
 | `scripts\Audit.ps1 [-Html] [-Json] [-OutputFolder <klasör>]` | Salt okunur rapor |
 | `scripts\Audit.ps1 -Compare <before.json> [-With <after.json>]` | İki raporu karşılaştırır |
 | `scripts\Audit.ps1 -Save <ad>`, `-Compare <a>,<b>` | Arka plan yükünü ölçer, iki ölçümü karşılaştırır |
+| `scripts\Audit.ps1 -Connection` | Gecikme nereden geliyor? |
 | `scripts\All.ps1 [-Extended] [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-KeepStartup <adlar>] [-DefenderExclusion] [-Hags] [-SkipApps] [-Preview]` | Tüm adımlar |
 | `scripts\Services.ps1 [-Extended] [-KeepWifi] [-KeepBluetooth] [-KeepPrinter]` | Servisler |
 | `scripts\Tweaks.ps1 [-Extended] [-KeepOneDrive]` | Kayıt defteri ayarları |
 | `scripts\Tasks.ps1 [-Extended] [-KeepOneDrive] [-KeepStartup <adlar>]` | Zamanlanmış görevler + başlangıç uygulamaları |
 | `scripts\Network.ps1 [-Extended]` | Ağ adaptörleri |
 | `scripts\CS2.ps1 [-Extended] [-DefenderExclusion]` | cs2.exe; isteğe bağlı Defender istisnası |
+| `scripts\Svchost.ps1` | Yalnızca svchost birleştirme (`-Extended` içinde de var) |
 | `scripts\GPU.ps1 [-Hags]` | Ekran kartı raporu; isteğe bağlı GPU zamanlaması |
 | `scripts\Apps.ps1 [-Extended] [-KeepOneDrive]` | Uygulama kaldırma |
+| `scripts\Clean.ps1 [-Shaders]` | Geçici dosyalar ve DNS önbelleği; isteğe bağlı shader önbellekleri |
 | `scripts\Restore.ps1 [-Retired] [-BackupFile <yol>]` | Geri alma |
 
 Betiklerin her biri yönetici olarak açılmış `powershell -ExecutionPolicy Bypass -File ...` ile tek başına çalıştırılabilir. Her adım betiği `-Preview` da kabul eder; önizleme yönetici izni gerektirmez. Çıkış kodu 1, bir değişikliğin başarısız olduğunu gösterir; hangisi olduğunu `[!]` satırları söyler.
@@ -306,17 +332,22 @@ CS-FPS-OS yönetici olarak çalışır. Bu yüzden hem çalıştırması hem ger
 - **Bu PC bir CS2 makinesine dönüşür.** Varsayılan setle şunlar gider:
   - bu bilgisayara Uzak Masaüstü ve uzaktan yönetim
   - bu bilgisayardan dosya ve yazıcı paylaşımı
-  - mobil etkin nokta ve UPnP ile yayınlama/keşif
+  - mobil etkin nokta, UPnP ile yayınlama/keşif ve büyük olasılıkla WSL2, Windows Sandbox ve Hyper-V içinde internet
+  - gerçek yazıcı yoksa PDF'ye yazdırma (`-KeepPrinter` açık tutar)
+  - Win+R komut geçmişi ve Dosya Gezgini arama geçmişi
   - konum ve "cihazımı bul"
   - Xbox ağ oturumu (Game Pass, Minecraft ve başka oyunlar buna ihtiyaç duyar)
   - Widgets, Copilot, Teams ve kaldırılan diğer uygulamalar
   - açık kalacaklar listesinde olmayan uygulamaların otomatik başlaması
 - `-Extended` ile [yukarıdaki tabloda](#-varsayılan-ve-extended) yazanlar da gider.
+- **Windows Home:** Microsoft, "Windows Update'ten sürücü gelmesin" ve etkin saatler ilkelerini yalnızca Pro ve üstü için belgeliyor. Etkin saatlerini Ayarlar'dan da seç.
 - **Desteklenmeyen:** Windows Insider sürümleri (FACEIT desteklemez).
 - **Windows sürümü:** FACEIT Windows 10'u hâlâ kabul ediyor, ama [yalnızca Extended Security Updates açık 22H2'yi ve yalnızca Ekim 2027'ye kadar](https://support.faceit.com/hc/en-us/articles/23117181142556). Windows 11 **24H2 Home ve Pro** [artık güncelleme almıyor](https://learn.microsoft.com/windows/release-health/windows11-release-information): 25H2 ya da 26H2 kur. **Audit** bunu denetler.
 - **Şirket veya okul bilgisayarları:** Etki alanı girişi algılanır ve korunur, ama önce BT birimine sor.
 - **Aylık Windows güncellemesini kurmaya devam et.** FACEIT bunu kontrol eder.
 - **Yasaklı sürücüler yine yasaktır.** Şu yazılımlar FACEIT'te *Forbidden driver* hatası verir: eski MSI Afterburner (RTCore64), WinRing0 kullanan RGB ve fan araçları, Interception. FACEIT, [güncel MSI Afterburner'ın sorunsuz olduğunu](https://support.faceit.com/hc/en-us/articles/360014237259) söylüyor. CS-FPS-OS sürücü kurmaz ve kaldırmaz.
 - Sorumluluk kullanıcıya aittir. Apply'dan sonra geri yükleme noktasının oluştuğunu kontrol et.
+
+Donanım denetimleri ve bağlantı testi fikri [licaNy/licanyfps-optimizer](https://github.com/licaNy/licanyfps-optimizer) projesinden geldi; ondan kod ya da ayar alınmadı.
 
 <sub>Valve veya FACEIT ile bağlantısı yoktur. Counter-Strike, Valve Corporation'ın ticari markasıdır. İkon Simple Icons'tan alınmıştır.</sub>

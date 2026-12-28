@@ -15,6 +15,7 @@ function Test-CsGpuDiscrete([string]$Vendor, [string]$Name) {
         }
         'Intel' {
             # Arc A770 / B580 / Pro A40 are cards. "Arc Graphics" and "Arc 140V" are built into the CPU.
+            if (Test-CsMatch $Name '\bB3[79]0\b') { return $false }   # Panther Lake: inside the processor
             if (Test-CsMatch $Name '\bArc\b.*\b[AB]\d{2,3}M?\b') { return $true }
             return $false
         }

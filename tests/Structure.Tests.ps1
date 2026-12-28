@@ -6,7 +6,7 @@ BeforeDiscovery {
     # Skip .git and .claude (agent worktrees hold other copies of the code).
     $files = @(Get-ChildItem $root | Where-Object Name -NotIn '.git', '.claude' | Get-ChildItem -Recurse -File | Where-Object Extension -In '.ps1', '.psm1', '.psd1' |
         ForEach-Object { @{ File = $_.FullName.Substring($root.Length + 1); Full = $_.FullName } })
-    $stepScripts = @(Get-ChildItem (Join-Path $root 'scripts') -Filter *.ps1 | Where-Object BaseName -NotIn 'Audit', 'Restore' |
+    $stepScripts = @(Get-ChildItem (Join-Path $root 'scripts') -Filter *.ps1 | Where-Object BaseName -NotIn 'Audit', 'Restore', 'Clean' |
         ForEach-Object { @{ File = $_.Name; Full = $_.FullName } })
 }
 

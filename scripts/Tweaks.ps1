@@ -1,6 +1,6 @@
 #requires -Version 5.1
-<# Registry tweaks: telemetry, suggestions, Search box, Widgets, Recall, Game Bar recording, Game Mode, mouse acceleration, Sticky Keys prompt, active hours, looks.
-   -Extended adds svchost grouping, crash reports off, background Store apps off, OneDrive sync off and SystemResponsiveness. #>
+<# Registry tweaks: telemetry, suggestions, Search box, Recall, Game Bar recording, Game Mode, mouse acceleration, Sticky Keys prompt, active hours, looks.
+   -Extended adds svchost grouping, crash reports off, background Store apps off, OneDrive sync off, no phone linking and SystemResponsiveness. #>
 [CmdletBinding()]
 param([switch]$Extended, [switch]$KeepOneDrive, [switch]$Preview)
 Import-Module (Join-Path $PSScriptRoot '..\src\CSFPSOS.psm1') -Force -DisableNameChecking
