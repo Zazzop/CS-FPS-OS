@@ -44,7 +44,7 @@ if ((Get-FileHash $z -Algorithm SHA256).Hash -ne $sha) { Remove-Item $z; throw '
 Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS-OS.ps1"
 ```
 
-Yenilikler için [değişiklik günlüğüne](CHANGELOG.md) bak. **v1.1.0 ya da daha eski bir sürümden mi geliyorsun?** Önce [Artık değiştirilmeyenler](#artık-değiştirilmeyenler) bölümünü oku.
+Yenilikler için [değişiklik günlüğüne](CHANGELOG.md) bak. **v1.2.0 ya da daha eski bir sürümden mi geliyorsun?** Önce [Artık değiştirilmeyenler](#artık-değiştirilmeyenler) bölümünü oku.
 
 Komut sabit bir sürümü indirir. Dosyanın SHA-256 değeri eşleşmezse çalıştırmayı reddeder ([sürüm notları](https://github.com/Zazzop/CS-FPS-OS/releases/latest)).
 
@@ -54,7 +54,7 @@ Ya da ZIP'i [Releases](https://github.com/Zazzop/CS-FPS-OS/releases/latest) sayf
 [1] Audit         işlem sayısı, RAM, donanım, ekran kartı, ekranlar, başlangıç, ağ, FACEIT uygunluğu (salt okunur)
 [H] Audit report  aynısı; ayrıca masaüstüne HTML + JSON olarak kaydeder
 [S] Snapshot      arka plan yükünü ölç, önce ve sonra (salt okunur, 1 dakika)
-[N] Net test      gecikme evden mi, sağlayıcıdan mı, CS2 sunucularına giden yoldan mı? (salt okunur, 30 saniye; v1.2.0'da yok)
+[N] Net test      gecikme evden mi, sağlayıcıdan mı, CS2 sunucularına giden yoldan mı? (salt okunur, 30 saniye)
 [P] Preview ALL   Apply ALL'ın yapacağı her değişikliği göster (hiçbir şeyi değiştirmez)
 [2] Apply ALL     aşağıdaki tüm adımlar (3-8)
 [3] Services      CS2 bilgisayarının ihtiyaç duymadığı servisleri kapat (donanıma göre)
@@ -63,10 +63,10 @@ Ya da ZIP'i [Releases](https://github.com/Zazzop/CS-FPS-OS/releases/latest) sayf
 [6] Network       adaptör güç tasarrufu kapalı, NetBIOS/keşif/dosya paylaşımı kapalı
 [7] CS2           yüksek performanslı GPU (iki GPU'lu bilgisayarlar için)
 [G] GPU           destekleniyorsa donanım hızlandırmalı GPU zamanlamasını aç (isteğe bağlı, yeniden başlatma ister)
-[M] Merge svchost Görev Yöneticisi'nde daha az svchost.exe, başka hiçbir şey (daha az yalıtım, FPS yok, yeniden başlatma; v1.2.0'da yok)
+[M] Merge svchost Görev Yöneticisi'nde daha az svchost.exe, başka hiçbir şey (daha az yalıtım, FPS yok, yeniden başlatma)
 [8] Apps          ~30 hazır uygulamayı kaldır (GERİ ALINAMAZ)
-[C] Clean         bir günden eski geçici dosyalar, DNS önbelleği (GERİ ALINAMAZ; v1.2.0'da yok)
-[F] Fresh shaders aynısı, artı shader önbellekleri (ilk başta DAHA ÇOK takılır; v1.2.0'da yok)
+[C] Clean         bir günden eski geçici dosyalar, DNS önbelleği (GERİ ALINAMAZ)
+[F] Fresh shaders aynısı, artı shader önbellekleri (ilk başta DAHA ÇOK takılır)
 [9] Restore       CS-FPS-OS'un yaptığı her şeyi geri al (kaldırılan uygulamalar hariç)
 [R] Restore old   yalnızca eski sürümlerin değiştirip bu sürümün artık değiştirmediklerini geri al
 [E] Extended set  aç/kapat: kanıtlanmamış ya da bir özelliğe mal olan değişiklikleri de ekler

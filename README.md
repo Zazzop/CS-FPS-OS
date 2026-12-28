@@ -44,7 +44,7 @@ if ((Get-FileHash $z -Algorithm SHA256).Hash -ne $sha) { Remove-Item $z; throw '
 Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS-OS.ps1"
 ```
 
-What is new: see the [changelog](CHANGELOG.md). **Coming from v1.1.0 or older?** Read [No longer changed](#no-longer-changed) first.
+What is new: see the [changelog](CHANGELOG.md). **Coming from v1.2.0 or older?** Read [No longer changed](#no-longer-changed) first.
 
 The command installs a pinned release and refuses to run it if the SHA-256 does not match ([release notes](https://github.com/Zazzop/CS-FPS-OS/releases/latest)).
 
@@ -54,7 +54,7 @@ Or download the ZIP from [Releases](https://github.com/Zazzop/CS-FPS-OS/releases
 [1] Audit         process count, RAM, hardware, GPU, displays, startup, network, FACEIT readiness (read-only)
 [H] Audit report  same, and saves it to the Desktop as HTML + JSON
 [S] Snapshot      measure the background load, before and after (read-only, 1 minute)
-[N] Net test      does lag come from home, the provider or the way to the CS2 servers? (read-only, 30 seconds; not in v1.2.0)
+[N] Net test      does lag come from home, the provider or the way to the CS2 servers? (read-only, 30 seconds)
 [P] Preview ALL   show every change Apply ALL would make (changes nothing)
 [2] Apply ALL     every step below (3-8)
 [3] Services      disable services a CS2 PC does not need (hardware-aware)
@@ -63,10 +63,10 @@ Or download the ZIP from [Releases](https://github.com/Zazzop/CS-FPS-OS/releases
 [6] Network       adapter power saving off, NetBIOS/discovery/file sharing off
 [7] CS2           high-performance GPU (for PCs with two GPUs)
 [G] GPU           turn on hardware-accelerated GPU scheduling if supported (optional, reboot)
-[M] Merge svchost fewer svchost.exe in Task Manager, nothing else (less isolation, no FPS, restart; not in v1.2.0)
+[M] Merge svchost fewer svchost.exe in Task Manager, nothing else (less isolation, no FPS, restart)
 [8] Apps          remove ~30 built-in apps (NOT undoable)
-[C] Clean         temp files older than a day, DNS cache (NOT undoable; not in v1.2.0)
-[F] Fresh shaders same, plus the shader caches (stutters MORE at first; not in v1.2.0)
+[C] Clean         temp files older than a day, DNS cache (NOT undoable)
+[F] Fresh shaders same, plus the shader caches (stutters MORE at first)
 [9] Restore       undo everything CS-FPS-OS changed (except removed apps)
 [R] Restore old   undo only what older versions changed and this one no longer does
 [E] Extended set  on/off: adds changes that are unproven or cost a feature

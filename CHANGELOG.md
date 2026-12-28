@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 (2026-12-28)
+
+### If you used version 1.2.0 or older
+Run `scripts\Restore.ps1 -Retired` (or **[R]** in the menu). It undoes only what this version no longer changes.
 
 ### Added
 - **[M]** in the menu, or `scripts\Svchost.ps1`: svchost grouping without the rest of the Extended set. Restore undoes it.

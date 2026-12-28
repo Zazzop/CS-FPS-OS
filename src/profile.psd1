@@ -10,7 +10,7 @@
 #     NEVER just delete an entry from a list: move it to Retired, or people who applied it cannot undo it.
 @{
     # Written into audit reports.
-    Version = '1.2.0'
+    Version = '1.3.0'
 
     # Last day of security updates per Windows 11 build (Audit warns after it). Source:
     # https://learn.microsoft.com/windows/release-health/supported-versions-windows-client
