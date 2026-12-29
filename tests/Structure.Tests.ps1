@@ -64,11 +64,19 @@ Describe 'Menu' {
         $menu.Count | Should -BeGreaterThan 0
         foreach ($m in $menu) { Join-Path $root "scripts\$($m.Script).ps1" | Should -Exist }
     }
-    It 'has a unique key per entry, and leaves Q for Quit and E for Extended' {
+    It 'offers only Apply and Revert' {
+        @($menu | ForEach-Object { $_.Script }) | Should -Be @('All', 'Restore')
+        $menu[0].Args.Extended | Should -BeTrue
+        $menu[0].Args.Max | Should -BeTrue
+    }
+    It 'names no menu key that is gone' {
+        $text = (Get-ChildItem $root -Recurse -File -Include *.ps1, *.psm1, *.psd1, README*.md, SECURITY.md -Exclude *.Tests.ps1 | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n"
+        [regex]::Matches($text, '(\*\*|`)\[(?![12]\])[A-Z0-9]\]|\[(?![12]\])[A-Z0-9]\] in the menu') | ForEach-Object Value | Should -BeNullOrEmpty
+    }
+    It 'has a unique key per entry, and leaves Q for Quit' {
         $keys = @($menu | ForEach-Object { $_.Key })
         ($keys | Group-Object | Where-Object Count -gt 1) | Should -BeNullOrEmpty
         $keys | Should -Not -Contain 'Q'
-        $keys | Should -Not -Contain 'E'
     }
     It 'asks for confirmation before every entry that changes something' {
         foreach ($m in $menu) {

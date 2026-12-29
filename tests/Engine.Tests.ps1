@@ -159,3 +159,34 @@ Describe 'Startup apps and the profile folder' {
         }
     }
 }
+
+Describe 'Startup apps from the Store' {
+    BeforeAll { Import-Module (Join-Path (Split-Path -Parent $PSScriptRoot) 'src\CSFPSOS.psm1') -Force -DisableNameChecking }
+    It 'switches them off only with -Extended, keeps drivers and your own choice, and Restore puts them back' {
+        InModuleScope CSFPSOS {
+            $old = $script:StoreStartupKey
+            $script:StoreStartupKey = 'HKCU:\Software\CsFpsOsPester'
+            try {
+                foreach ($n in 'SpotifyAB.SpotifyMusic_x\Spotify', 'AppUp.IntelGraphicsExperience_x\Start', 'Chat.App_x\Start') { Write-CsRegValue "$script:StoreStartupKey\$n" 'State' 'DWord' 2 }
+                Write-CsRegValue "$script:StoreStartupKey\Off.App_x\Start" 'State' 'DWord' 1
+                Mock Get-ScheduledTask { [pscustomobject]@{ TaskPath = '\x\'; TaskName = 'x'; State = 'Ready' } }
+                Mock Get-CsStartupEntries { }
+                Mock Get-CsUserMismatch { }
+                $p = Get-CsProfile
+                @(Step-Tasks $p @{} 6>$null).Count | Should -Be 0
+                $c = @(Step-Tasks $p @{ Extended = $true; KeepStartup = 'spotify' } 6>$null)
+                @($c | ForEach-Object { $_.Entry.Path }) | Should -Be @("$script:StoreStartupKey\Chat.App_x\Start")
+                Invoke-CsChange $c[0]
+                Get-CsRegValue $c[0].Entry.Path 'State' | Should -Be 1
+                Restore-CsEntry 'Registry' $c[0].Entry | Should -Be 'Done'
+                Get-CsRegValue $c[0].Entry.Path 'State' | Should -Be 2
+                Remove-Item "$script:StoreStartupKey\Chat.App_x" -Recurse
+                Restore-CsEntry 'Registry' $c[0].Entry | Should -Be 'Gone'
+                Test-Path "$script:StoreStartupKey\Chat.App_x" | Should -BeFalse
+            } finally {
+                Remove-Item $script:StoreStartupKey -Recurse -ErrorAction SilentlyContinue
+                $script:StoreStartupKey = $old
+            }
+        }
+    }
+}

@@ -97,17 +97,23 @@ namespace CsFpsOs {
     }
 }
 
-# Startup tasks of Store apps. Only listed: Microsoft does not document this key, so CS-FPS-OS does not write to it.
-# State 2 is "enabled" (StartupTaskState).
-function Get-CsStoreStartup {
-    $root = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData'
-    if (-not (Test-Path -LiteralPath $root)) { return }
-    foreach ($app in @(Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
+# Startup tasks of Store apps that are on. State is a StartupTaskState: 1 = switched off by the user, 2 = on.
+# The key itself is not documented. It is where Task Manager keeps its switch, and only Extended writes to it.
+function Get-CsStoreStartupTasks {
+    if (-not (Test-Path -LiteralPath $script:StoreStartupKey)) { return }
+    foreach ($app in @(Get-ChildItem -LiteralPath $script:StoreStartupKey -ErrorAction SilentlyContinue)) {
         foreach ($task in @(Get-ChildItem -LiteralPath $app.PSPath -ErrorAction SilentlyContinue)) {
-            if ($task.GetValue('State', $null) -is [int] -and $task.GetValue('State') -eq 2) { "$($app.PSChildName -replace '_[^_]+$', '') ($($task.PSChildName))" }
+            if ($task.GetValue('State', $null) -is [int] -and $task.GetValue('State') -eq 2) {
+                [pscustomobject]@{
+                    Name = "$($app.PSChildName -replace '_[^_]+$', '') ($($task.PSChildName))"
+                    Path = "$script:StoreStartupKey\$($app.PSChildName)\$($task.PSChildName)"
+                }
+            }
         }
     }
 }
+
+function Get-CsStoreStartup { Get-CsStoreStartupTasks | ForEach-Object { $_.Name } }
 
 # What this Windows version means for security updates and FACEIT, which refuses PCs without recent updates.
 #   https://support.faceit.com/hc/en-us/articles/23117181142556

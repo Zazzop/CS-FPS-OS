@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.0 (2026-12-29)
+
+### Changed
+- **The menu has two choices: [1] Apply and [2] Revert.** It had 17 plus a switch. Everything that left the menu is still a script in `scripts\`.
+- **[1] Apply now always includes the Extended set and `-Max`**, for the fewest Windows processes. It lists what it does, what it costs and which apps it removes, and needs `YES`. `P` shows every change without making it. For the milder set run `scripts\All.ps1` without switches.
+
+### Added: `-Max`, used by [1] Apply
+- Printing services off even when a printer is installed (`-KeepPrinter` keeps them).
+- Services of Hyper-V, WSL, VMware, VirtualBox and Docker off. The hypervisor, `HvHost` and VBS are not touched: FACEIT asks for them.
+
+### Added (Extended set)
+- Startup apps from the Store are switched off too, such as Spotify or WhatsApp. The same exceptions as for other startup apps apply, `-KeepStartup` included. Restore undoes it.
+- Telemetry services of PC makers: Intel Computing Improvement Program and telemetry agent, HP Touchpoint Analytics, Dell Data Vault and NVIDIA telemetry of old drivers.
+- Dolby and DTS sound apps stay on at sign-in.
+
 ## 1.3.0 (2026-12-28)
 
 ### If you used version 1.2.0 or older
