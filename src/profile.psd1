@@ -2,15 +2,16 @@
 # Rules (tests/Static.Tests.ps1 enforces them):
 #   * Never touch anything in Protected: FACEIT / Steam / boot / logon / audio / network / update / VBS.
 #   * No bcdedit, no hypervisor, no Secure Boot / TPM / HVCI / DEP / mitigation changes. FACEIT checks most of them.
-# Three sets:
+# Four sets:
 #   * The top level is what every run applies.
 #   * Extended is added only by -Extended: reversible, but it costs a feature or some isolation, or nobody has
 #     shown that it helps. It also holds the apps whose removal can take your data with it.
+#   * Max is added only by -Max: printing and virtual machines off, whatever the hardware.
 #   * Retired is what older versions changed and this one does not. Apply ignores it, Restore still accepts it.
 #     NEVER just delete an entry from a list: move it to Retired, or people who applied it cannot undo it.
 @{
     # Written into audit reports.
-    Version = '1.3.0'
+    Version = '1.4.0'
 
     # Last day of security updates per Windows 11 build (Audit warns after it). Source:
     # https://learn.microsoft.com/windows/release-health/supported-versions-windows-client
@@ -163,7 +164,7 @@
     # Startup entries (Run keys and Startup folders) that stay enabled: game / voice / drivers / peripherals, security and VPN
     # software, password managers, OEM fan and power tools, touchpads, streaming tools. Everything else is switched off the same
     # way Task Manager does it (StartupApproved), so it is reversible.
-    StartupKeep = 'steam|faceit|discord|teamspeak|ts3|mumble|nvidia|nvcontainer|amd|radeon|intel|igfx|realtek|rtk|audio|nahimic|sonic|voicemeeter|wave|poly|plantronics|jabra|sennheiser|epos|beyerdynamic|audeze|astro|turtle|creative|fiio|logi|lghub|razer|steelseries|zowie|hyperx|wooting|corsair|icue|glorious|pulsar|vaxee|lamzu|endgame|finalmouse|synaptics|syntp|elan|etd|ctfmon|armoury|asus|rog|msi|dragon|gigabyte|aorus|lenovo|vantage|legion|dell|alienware|omen|acer|predator|nitrosense|clevo|controlcenter|defender|securityhealth|bitdefender|kaspersky|avast|avg|eset|egui|norton|malwarebytes|mcafee|sophos|webroot|trend|avira|f-secure|panda|comodo|nordvpn|protonvpn|windscribe|mullvad|expressvpn|surfshark|wireguard|openvpn|tailscale|bitwarden|1password|keepass|dashlane|lastpass|yubi|obs|streamlabs|elgato|streamdeck|nvbroadcast|broadcast|360safe|360tray|huorong|hipstray|qqpctray|g data|drweb|spideragent|zonealarm|totalav|k7|emsisoft|ahnlab|quick heal|cloudflare|private internet access|pia-client|cyberghost|cisco|forti|globalprotect|zerotier|hamachi|adguard|nzxt|fancontrol|fan control|l-connect|roccat|signalrgb|voicemod'
+    StartupKeep = 'steam|faceit|discord|teamspeak|ts3|mumble|nvidia|nvcontainer|amd|radeon|intel|igfx|realtek|rtk|audio|nahimic|sonic|voicemeeter|wave|poly|plantronics|jabra|sennheiser|epos|beyerdynamic|audeze|astro|turtle|creative|fiio|logi|lghub|razer|steelseries|zowie|hyperx|wooting|corsair|icue|glorious|pulsar|vaxee|lamzu|endgame|finalmouse|synaptics|syntp|elan|etd|ctfmon|armoury|asus|rog|msi|dragon|gigabyte|aorus|lenovo|vantage|legion|dell|alienware|omen|acer|predator|nitrosense|clevo|controlcenter|defender|securityhealth|bitdefender|kaspersky|avast|avg|eset|egui|norton|malwarebytes|mcafee|sophos|webroot|trend|avira|f-secure|panda|comodo|nordvpn|protonvpn|windscribe|mullvad|expressvpn|surfshark|wireguard|openvpn|tailscale|bitwarden|1password|keepass|dashlane|lastpass|yubi|obs|streamlabs|elgato|streamdeck|nvbroadcast|broadcast|360safe|360tray|huorong|hipstray|qqpctray|g data|drweb|spideragent|zonealarm|totalav|k7|emsisoft|ahnlab|quick heal|cloudflare|private internet access|pia-client|cyberghost|cisco|forti|globalprotect|zerotier|hamachi|adguard|nzxt|fancontrol|fan control|l-connect|roccat|signalrgb|voicemod|dolby|dts'
 
     # Registry values. HKCU applies to the account that runs the script.
     Registry = @(
@@ -256,7 +257,13 @@
             'WSearch',                                                # Start menu, Explorer and Outlook search get slow or incomplete
             'WerSvc', 'wercplsupport',                                # no crash reports when CS2 or a driver crashes
             'DPS', 'WdiServiceHost', 'WdiSystemHost',                 # network/audio troubleshooters, boot time record
-            'CDPSvc'                                                  # Night light, Phone Link, nearby sharing
+            'CDPSvc',                                                 # Night light, Phone Link, nearby sharing
+            # Telemetry that PC makers install, each in a process of its own. Not their drivers, hotkeys or fan control
+            'ESRV_SVC_QUEENCREEK', 'USER_ESRV_SVC_QUEENCREEK', 'SystemUsageReportSvc_QUEENCREEK',   # Intel Computing Improvement Program
+            'IntelTelemetryAgent', 'IntelCollectorService',
+            'HpTouchpointAnalyticsService',                           # HP
+            'DDVDataCollector', 'DDVRulesProcessor', 'DDVCollectorSvcApi',   # Dell Data Vault: SupportAssist loses its history
+            'NvTelemetryContainer'                                    # old NVIDIA drivers
         )
         UserServices = @(
             'CDPUserSvc',                                             # with CDPSvc
@@ -301,6 +308,20 @@
         AppxGameBar = @(
             'Microsoft.XboxGamingOverlay', 'Microsoft.XboxGameOverlay', 'Microsoft.XboxSpeechToTextOverlay',
             'Microsoft.XboxIdentityProvider', 'Microsoft.Xbox.TCUI'
+        )
+    }
+
+    # ---------------------------------------------------------------- only with -Max, which [1] Apply in the menu uses
+    Max = @{
+        # Groups that go even when the PC has the hardware. -KeepPrinter still wins.
+        Groups = @('Printer')
+        # Virtual machines, WSL and containers. HvHost and vmcompute stay in Protected, and the hypervisor itself is not
+        # touched: Core Isolation (VBS) runs on it, and FACEIT asks for that.
+        Services = @(
+            'vmms', 'hns', 'nvagent', 'WSLService', 'LxssManager',
+            'vmicguestinterface', 'vmicheartbeat', 'vmickvpexchange', 'vmicrdv', 'vmicshutdown', 'vmictimesync', 'vmicvmsession', 'vmicvss',
+            'VMAuthdService', 'VMnetDHCP', 'VMware NAT Service', 'VMUSBArbService',   # VMware
+            'VBoxSDS', 'com.docker.service'                                          # VirtualBox, Docker Desktop
         )
     }
 

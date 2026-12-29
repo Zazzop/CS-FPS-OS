@@ -23,7 +23,7 @@ $runs = @(foreach ($s in Get-ChildItem (Join-Path $root 'scripts') -Filter *.ps1
         @{ Name = $s.Name; Path = $s.FullName; Arguments = $(if ($s.BaseName -ne 'Audit') { ' -Preview' } else { '' }) }
     })
 $runs += @{ Name = 'Clean.ps1 -Shaders'; Path = Join-Path $root 'scripts\Clean.ps1'; Arguments = ' -Shaders -Preview' }
-$runs += @{ Name = 'All.ps1 -Extended -Hags'; Path = Join-Path $root 'scripts\All.ps1'; Arguments = ' -Extended -Hags -Preview' }
+$runs += @{ Name = 'All.ps1 -Extended -Max -Hags'; Path = Join-Path $root 'scripts\All.ps1'; Arguments = ' -Extended -Max -Hags -Preview' }
 foreach ($s in $runs) {
     $argList = "-NoProfile -ExecutionPolicy Bypass -File `"$($s.Path)`"$($s.Arguments)"
     $sw = [Diagnostics.Stopwatch]::StartNew()

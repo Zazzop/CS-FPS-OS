@@ -9,8 +9,8 @@ BeforeAll {
     $x = $cfg.Extended
     $groups = @($cfg.Groups) + $x.Groups
     $registry = @($cfg.Registry) + $cfg.ActiveHours + $x.Registry
-    # Default and Extended together: everything a run can disable.
-    $disabled = @($cfg.Services) + $cfg.UserServices + $x.Services + $x.UserServices + @($groups | ForEach-Object { $_.Services; $_.UserServices })
+    # Default, Extended and Max together: everything a run can disable.
+    $disabled = @($cfg.Services) + $cfg.UserServices + $x.Services + $x.UserServices + $cfg.Max.Services + @($groups | ForEach-Object { $_.Services; $_.UserServices })
 }
 
 Describe 'FACEIT / Steam safety' {
@@ -73,6 +73,7 @@ Describe 'FACEIT / Steam safety' {
 }
 
 Describe 'Default, Extended and Retired' {
+    BeforeAll { Import-Module (Join-Path $root 'src\CSFPSOS.psm1') -Force -DisableNameChecking }
     It 'never applies anything that is retired' {
         $disabled | Where-Object { $cfg.Retired.Services -contains $_ } | Should -BeNullOrEmpty
         $registry | Where-Object { $cfg.Retired.Registry -contains "$($_.Path)|$($_.Name)" } | Should -BeNullOrEmpty
@@ -100,6 +101,23 @@ Describe 'Default, Extended and Retired' {
     }
     It 'keeps apps that can hold your data, and Game Bar, out of the default list' {
         foreach ($a in 'Microsoft.MicrosoftStickyNotes', 'Microsoft.OutlookForWindows', 'Clipchamp.Clipchamp', 'Microsoft.WindowsCamera', 'Microsoft.XboxGamingOverlay', 'Microsoft.XboxIdentityProvider') { $cfg.Appx | Should -Not -Contain $a }
+    }
+    It 'switches printing and virtual machines off with -Max only, keeps the hypervisor, and Restore accepts it' {
+        foreach ($s in 'HvHost', 'vmcompute') { $cfg.Protected | Should -Contain $s; $disabled | Should -Not -Contain $s }
+        InModuleScope CSFPSOS {
+            Mock Test-CsHardware { $true }
+            Mock Get-Service { }
+            Mock New-CsServiceChange { [pscustomobject]@{ Entry = [pscustomobject]@{ Name = $Name } } }
+            $p = Get-CsProfile
+            $names = { param($O) @(Step-Services $p $O 6>$null | ForEach-Object { $_.Entry.Name }) }
+            & $names @{ Extended = $true } | Should -Not -Contain 'Spooler'
+            & $names @{ Extended = $true } | Should -Not -Contain 'WSLService'
+            $max = & $names @{ Extended = $true; Max = $true }
+            $max | Should -Contain 'Spooler'; $max | Should -Contain 'WSLService'; $max | Should -Not -Contain 'WlanSvc'
+            & $names @{ Max = $true; KeepPrinter = $true } | Should -Not -Contain 'Spooler'
+            $allow = Get-CsRestoreAllowList $p
+            foreach ($n in $p.Max.Services) { Test-CsRestoreEntry 'Services' ([pscustomobject]@{ Name = $n; Start = 2 }) $allow $p | Should -BeTrue -Because $n }
+        }
     }
     It 'every step script has -Extended and -Preview' {
         foreach ($s in 'All', 'Services', 'Tweaks', 'Tasks', 'Network', 'CS2', 'Apps') {
@@ -141,6 +159,19 @@ Describe 'Security model' {
             Test-CsRestoreRegistry ([pscustomobject]@{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\NetBT\Parameters\Interfaces\Tcpip_{12345678-1234-1234-1234-123456789abc}'; Name = 'NetbiosOptions'; Existed = $true; Kind = 'DWord'; Value = 0 }) $allow | Should -BeTrue
         }
     }
+    It 'Restore accepts only a Store startup task that was on' {
+        InModuleScope CSFPSOS {
+            $p = Get-CsProfile; $allow = Get-CsRestoreAllowList $p
+            $test = { param($Path, $Name, $Value) Test-CsRestoreRegistry ([pscustomobject]@{ Path = $Path; Name = $Name; Existed = $true; Kind = 'DWord'; Value = $Value }) $allow }
+            $task = "$script:StoreStartupKey\SpotifyAB.SpotifyMusic_zpdnekdrzrea0\Spotify"
+            & $test $task 'State' 2 | Should -BeTrue
+            & $test $task 'State' 4 | Should -BeFalse
+            & $test $task 'Other' 2 | Should -BeFalse
+            & $test "$task\Deeper" 'State' 2 | Should -BeFalse
+            & $test $script:StoreStartupKey 'State' 2 | Should -BeFalse
+            Test-CsRestoreRegistry ([pscustomobject]@{ Path = $task; Name = 'State'; Existed = $true; Kind = 'DWord'; Value = 2 }) (Get-CsRetiredAllowList $p) | Should -BeFalse
+        }
+    }
     It 'adds no Defender exclusion unless asked' {
         InModuleScope CSFPSOS -Parameters @{ Library = "$TestDrive" } {
             param($Library)
@@ -177,6 +208,7 @@ Describe 'OneDrive' {
         Import-Module (Join-Path (Split-Path -Parent $PSScriptRoot) 'src\CSFPSOS.psm1') -Force -DisableNameChecking
         Mock -ModuleName CSFPSOS Test-CsOneDriveBackup { $false }
         Mock -ModuleName CSFPSOS Get-CsStartupEntries { [pscustomobject]@{ Name = 'OneDrive'; Target = 'C:\x\OneDrive.exe'; Approved = 'HKCU:\Software\CsFpsOsPester'; Off = $false } }
+        Mock -ModuleName CSFPSOS Get-CsStoreStartupTasks { }
         Mock -ModuleName CSFPSOS Get-WindowsOptionalFeature { }
         Mock -ModuleName CSFPSOS Get-CsRegState { @{ Existed = $false; Kind = $null; Value = $null } }
         Mock -ModuleName CSFPSOS Get-ScheduledTask {

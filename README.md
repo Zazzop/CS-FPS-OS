@@ -31,7 +31,7 @@ Stripped builds such as AtlasOS, ReviOS and Tiny11 fail FACEIT with *"missing se
 | All processes at idle | often 130 or more | not measured | not measured |
 | FACEIT AC | works | **works** | **works** |
 
-*There is no fixed number to reach. Most of the drop comes from svchost grouping, which is only in `-Extended` and in **[M]**. GPU, audio, Steam, FACEIT and peripheral software adds its own processes, and CS-FPS-OS does not remove those. Older versions of this page promised 35-45 processes in total: that was never measured, and it leaned on [Microsoft's numbers for Windows 10 1703](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring). **Audit** shows what your count is made of. A lower number is tidier, it is not a faster game.*
+*There is no fixed number to reach. Most of the drop comes from svchost grouping, which is part of **[1] Apply** (`-Extended`). GPU, audio, Steam, FACEIT and peripheral software adds its own processes, and CS-FPS-OS does not remove those. Older versions of this page promised 35-45 processes in total: that was never measured, and it leaned on [Microsoft's numbers for Windows 10 1703](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring). **Audit** shows what your count is made of. A lower number is tidier, it is not a faster game.*
 
 ## ⚡ Install
 
@@ -44,41 +44,39 @@ if ((Get-FileHash $z -Algorithm SHA256).Hash -ne $sha) { Remove-Item $z; throw '
 Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS-OS.ps1"
 ```
 
-What is new: see the [changelog](CHANGELOG.md). **Coming from v1.2.0 or older?** Read [No longer changed](#no-longer-changed) first.
+What is new: see the [changelog](CHANGELOG.md). **Coming from v1.3.0?** Just run **[1] Apply** again: it adds only what is new. **From v1.2.0 or older?** Read [No longer changed](#no-longer-changed) first.
 
 The command installs a pinned release and refuses to run it if the SHA-256 does not match ([release notes](https://github.com/Zazzop/CS-FPS-OS/releases/latest)).
 
 Or download the ZIP from [Releases](https://github.com/Zazzop/CS-FPS-OS/releases/latest), check its SHA-256, extract it, right-click **`CS-FPS-OS.ps1`** and choose **Run with PowerShell**. The menu asks for administrator rights once.
 
 ```
-[1] Audit         process count, RAM, hardware, GPU, displays, startup, network, FACEIT readiness (read-only)
-[H] Audit report  same, and saves it to the Desktop as HTML + JSON
-[S] Snapshot      measure the background load, before and after (read-only, 1 minute)
-[N] Net test      does lag come from home, the provider or the way to the CS2 servers? (read-only, 30 seconds)
-[P] Preview ALL   show every change Apply ALL would make (changes nothing)
-[2] Apply ALL     every step below (3-8)
-[3] Services      disable services a CS2 PC does not need (hardware-aware)
-[4] Tweaks        telemetry, suggestions, Game Bar recording, mouse, Sticky Keys prompt, looks
-[5] Tasks         scheduled tasks + startup apps
-[6] Network       adapter power saving off, NetBIOS/discovery/file sharing off
-[7] CS2           high-performance GPU (for PCs with two GPUs)
-[G] GPU           turn on hardware-accelerated GPU scheduling if supported (optional, reboot)
-[M] Merge svchost fewer svchost.exe in Task Manager, nothing else (less isolation, no FPS, restart)
-[8] Apps          remove ~30 built-in apps (NOT undoable)
-[C] Clean         temp files older than a day, DNS cache (NOT undoable)
-[F] Fresh shaders same, plus the shader caches (stutters MORE at first)
-[9] Restore       undo everything CS-FPS-OS changed (except removed apps)
-[R] Restore old   undo only what older versions changed and this one no longer does
-[E] Extended set  on/off: adds changes that are unproven or cost a feature
+[1] Apply    every setting, for the fewest Windows processes
+[2] Revert   undo everything CS-FPS-OS changed (except removed apps)
+[Q] Quit
 ```
 
-Each menu entry runs one script from [`scripts/`](scripts). Every step makes its own backup, so you can run them one at a time.
+**[1] Apply** runs every step with the **Extended** set and `-Max`: services, registry, svchost grouping, tasks, startup apps, network, CS2 and app removal. It first shows what it does and what it costs. Type `YES` to apply, or `P` to only list every change without making it.
 
-**Order:** Audit → **Preview ALL** → Apply ALL (or the steps you want) → **Restart** → Audit.
+> [!WARNING]
+> Apply **removes apps, and Revert does not bring them back**: OneDrive, Outlook, Mail, Sticky Notes, OneNote, To Do, Camera, Sound Recorder and more. Notes, mail accounts and recordings kept only in them can be lost. Save them first. [What else it costs](#-default-and-extended).
+>
+> It also switches off **printing, even if you have a printer**, and the services of Hyper-V, WSL, VMware, VirtualBox and Docker. Revert puts those back.
 
-Use **Restart**, not Shut down: with Fast Startup on, shutting down does not restart the Windows services, and svchost grouping stays inactive. Audit says so when that happens.
+**Order:** `P` to read the list → `YES` → **Restart**.
 
-Every step script also takes `-Preview`. It runs the same detection and prints each change it would make, without writing anything.
+Use **Restart**, not Shut down: with Fast Startup on, shutting down does not restart the Windows services, and svchost grouping stays inactive.
+
+**Want less than everything?** The menu is only the short way. The scripts in [`scripts/`](scripts) still do each part on its own, in an administrator PowerShell in the CS-FPS-OS folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\All.ps1                                    # Default set: the milder one, keeps your printer
+powershell -ExecutionPolicy Bypass -File .\scripts\All.ps1 -Extended -Max -SkipApps          # what Apply does, but removes no app
+powershell -ExecutionPolicy Bypass -File .\scripts\All.ps1 -Extended -Max -KeepPrinter -KeepOneDrive -KeepStartup Spotify
+powershell -ExecutionPolicy Bypass -File .\scripts\Audit.ps1                                  # read-only report: processes, hardware, FACEIT readiness
+```
+
+Every step script also takes `-Preview`. It runs the same detection and prints each change it would make, without writing anything. All scripts: [table below](#%EF%B8%8F-scripts).
 
 ### Audit reports
 
@@ -92,31 +90,33 @@ Audit changes nothing. It can also save its result and compare two results:
 
 - The comparison shows background load (processes, services, RAM) and the checks that changed. It does not measure FPS.
 - **What really costs FPS:** Audit also checks for memory without XMP/EXPO, a single memory module, a processor limit left in msconfig, Windows or CS2 on a hard disk, a nearly full drive, a graphics driver older than a year and devices without a driver. No tweak can make up for these, so fix them first.
-- `Audit.ps1 -Connection` (**[N]**) pings your router, 1.1.1.1 and the three nearest CS2 relays for 20 seconds and says where lag starts. It downloads the relay list from Valve (`api.steampowered.com`); nothing else leaves the PC.
+- `Audit.ps1 -Connection` pings your router, 1.1.1.1 and the three nearest CS2 relays for 20 seconds and says where lag starts. It downloads the relay list from Valve (`api.steampowered.com`); nothing else leaves the PC.
 - Audit also warns when a monitor runs below its highest refresh rate, when Game Mode is off, and when your Windows version no longer gets security updates.
 - The files contain no computer name, user name or address. Process, startup app and adapter names are in them, so look before you share.
 - Run it as administrator. Without that, Secure Boot, TPM and boot settings are skipped.
 
 ## 🧩 Default and Extended
 
-**Default** is the set with little to lose. **Extended** (`-Extended`, or **[E]** in the menu) is everything that is reversible but unproven, or that costs you a feature or some isolation. It has no measured FPS gain in CS2 either: that is why it is not the default.
+**Default** is the set with little to lose. **Extended** (`-Extended`; **[1] Apply** in the menu always uses it) is everything that is reversible but unproven, or that costs you a feature or some isolation. It has no measured FPS gain in CS2 either: that is why it is not the default.
 
 | Area | Default | Extended adds | What Extended costs you |
 |---|---|---|---|
-| **Services** | Up to 76, most of them start-on-demand and not running anyway: telemetry (DiagTrack), Xbox network services, Remote Desktop and remote registry, WinRM, file sharing server, UPnP/SSDP, IP Helper, hotspot, P2P, maps, location, phone, wallet, plus the hardware groups below | Up to 13: Search indexer, SysMain, crash reports (WER), diagnostics (DPS), connected devices, clipboard history, media flyout, WSL file access | Search in Start, Explorer and Outlook gets slower or misses files. No crash reports when CS2 or a driver crashes. Troubleshooters stop working. No Night light, Phone Link, or `Win+V` history |
+| **Services** | Up to 76, most of them start-on-demand and not running anyway: telemetry (DiagTrack), Xbox network services, Remote Desktop and remote registry, WinRM, file sharing server, UPnP/SSDP, IP Helper, hotspot, P2P, maps, location, phone, wallet, plus the hardware groups below | Up to 13 of Windows: Search indexer, SysMain, crash reports (WER), diagnostics (DPS), connected devices, clipboard history, media flyout, WSL file access. Up to 10 of PC makers, telemetry only: Intel, HP, Dell, old NVIDIA drivers | Search in Start, Explorer and Outlook gets slower or misses files. No crash reports when CS2 or a driver crashes. Troubleshooters stop working. No Night light, Phone Link, or `Win+V` history |
 | **Registry** | Telemetry at "required only", no ads or suggestions, no Search box, Recall data or Game DVR; Game Mode on; mouse acceleration off; no Sticky Keys prompt; active hours; no animations or transparency | svchost grouping (`SvcHostSplitThresholdInKB`), Store apps may not run in the background, `SystemResponsiveness = 10`, OneDrive sync off, no linking to a phone | **Less isolation between services** (one crash takes several down): Microsoft split them for [reliability and security](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring). No notifications from Store apps |
 | **Scheduled tasks** | 12: CEIP, feedback, disk diagnostics, maps, startup statistics | Crash report queue, OneDrive tasks | See above |
-| **Startup apps** | Run keys and Startup folders are switched off the way Task Manager does it, except: Steam, FACEIT, voice apps, GPU/audio/headset/peripheral software, touchpad drivers, OEM fan and power tools, antivirus, VPNs, password managers, streaming tools and OneDrive. `-KeepStartup 'Spotify,Notion'` keeps more | OneDrive too | OneDrive does not start |
+| **Startup apps** | Run keys and Startup folders are switched off the way Task Manager does it, except: Steam, FACEIT, voice apps, GPU/audio/headset/peripheral software, touchpad drivers, OEM fan and power tools, antivirus, VPNs, password managers, streaming tools and OneDrive. `-KeepStartup 'Spotify,Notion'` keeps more | OneDrive and startup apps from the Store (Spotify, WhatsApp...), with the same exceptions | They start only when you open them |
 | **Network adapter** | Energy saving off, RSS on, discovery, file sharing and NetBIOS off | Interrupt moderation off, DSCP 46 for `cs2.exe` | More CPU time during downloads. Some network devices [handle tagged packets badly](https://learn.microsoft.com/en-us/gaming/gdk/_content/gc/networking/overviews/qos-packet-tagging) |
 | **CS2** | High-performance GPU | Fullscreen optimizations off | Slower Alt-Tab, no overlays on top |
 | **Apps (NOT undoable)** | About 30 without data of yours: Copilot, Widgets, Teams, Bing apps, Solitaire, Office hub, Xbox app, Maps, Dev Home, Feedback Hub, Quick Assist... | OneDrive, Xbox Game Bar, Outlook, Mail, Sticky Notes, OneNote, To Do, Clipchamp, Power Automate, Camera, Clock, Sound Recorder, Media Player, Phone Link, Get Help | **Notes, mail accounts, recordings and projects kept only in these apps can be lost**. Without Xbox Game Bar, Windows may ask for an app for "ms-gamingoverlay" links: reinstall it from the Store (9NZKPSTSNW4P) |
+
+**`-Max`** is a separate switch that **[1] Apply** also uses. It switches off the printing services even when a printer is installed (`-KeepPrinter` keeps them) and up to 19 services of virtual machines, WSL and containers. The hypervisor, `HvHost` and VBS stay: FACEIT asks for them.
 
 With `-Extended`, add `-KeepOneDrive` to keep OneDrive. It is kept anyway when your Desktop, Documents or Pictures are backed up to it.
 The policies that block consumer app installs (`CloudContent`) only act on Enterprise and Education; on Home and Pro the per-user values do the work.
 
 ### No longer changed
 
-Older versions (up to v1.1.0, the last two rows up to v1.2.0) also changed the settings below. This version leaves them alone, and Restore can still undo them. **If you used an older version**, run `scripts\Restore.ps1 -Retired` (**[R]** in the menu): it undoes only these and leaves the rest, which older versions applied without asking (most of Extended). To get today's Default set: full Restore, reboot, then apply again.
+Older versions (up to v1.1.0, the last two rows up to v1.2.0) also changed the settings below. This version leaves them alone, and Restore can still undo them. **If you used an older version**, run `scripts\Restore.ps1 -Retired`: it undoes only these and leaves the rest, which older versions applied without asking (most of Extended). To get today's Default set: full Restore, reboot, then apply again.
 
 | Setting | Why it was dropped |
 |---|---|
@@ -127,7 +127,6 @@ Older versions (up to v1.1.0, the last two rows up to v1.2.0) also changed the s
 | "No restart while signed in" policy | [Does not apply to Windows 11](https://learn.microsoft.com/windows/deployment/update/waas-restart). Replaced by active hours |
 | Large Send Offload off, Flow Control off | Microsoft's low-latency advice is to [leave send offload on](https://learn.microsoft.com/en-us/windows-server/networking/technologies/network-subsystem/net-sub-performance-tuning-nics). Without flow control a full queue drops packets |
 | `StartupDelayInMSec`, `VisualFXSetting`, Cortana, Chat, Copilot policies, mixed reality services, tasks without a trigger | No effect on current Windows, or gone from it |
-
 | Up to v1.2.0: wired 802.1X, IPv6-only translation, permission prompts, casting, scanner, Xbox accessory and smart card services off | They start on demand, so switching them off saved nothing, and it could cut the internet in a dorm or stop a scanner, controller or e-signature stick |
 | Up to v1.2.0: Widgets policy (`AllowNewsAndInterests`), device census tasks | Windows refuses this write from PowerShell; the Apps step removes Widgets anyway. Windows Update uses the census to offer new versions |
 
@@ -137,7 +136,7 @@ Service groups switch off only when the PC does not need them. **Audit** shows w
 
 | Group | Kept when |
 |---|---|
-| Printing | a real printer is installed (PDF/XPS printers do not count) |
+| Printing | a real printer is installed (PDF/XPS printers do not count). `-Max`, and so **[1] Apply**, switches it off anyway |
 | Bluetooth | the PC has a Bluetooth radio, so a headset you buy later works too |
 | Wi-Fi / WWAN | the PC has a wireless adapter that is not disabled, **or** it is a laptop |
 | Sensors | the PC is a laptop (auto-brightness, rotation) |
@@ -189,11 +188,11 @@ Not changed: TCP auto-tuning, Nagle/`TcpNoDelay`, send offload, flow control and
 ## 🖥️ GPU
 
 GPUs are recognised by PCI vendor ID (NVIDIA, AMD, Intel), including laptops with two GPUs.
-By default this step **only reports** the GPU, its driver and the state below. Apply ALL changes no GPU setting.
+By default this step **only reports** the GPU, its driver and the state below. Apply changes no GPU setting.
 
 | Setting | What CS-FPS-OS does | Why |
 |---|---|---|
-| Hardware-accelerated GPU scheduling (HAGS) | Opt-in: menu **[G]** or `-Hags`. Set only if the GPU and driver report support. Needs a reboot. Restore undoes it. | Microsoft says users "should not notice any significant changes". Try it and measure on your PC. |
+| Hardware-accelerated GPU scheduling (HAGS) | Opt-in: `scripts\GPU.ps1 -Hags`. Set only if the GPU and driver report support. Needs a reboot. Restore undoes it. | Microsoft says users "should not notice any significant changes". Try it and measure on your PC. |
 | Multiplane overlay (MPO) | Reported if someone turned it off, never changed | Turning it off is a workaround for flicker, not an FPS setting |
 
 Not changed: GPU drivers, driver control panel settings, driver timeouts (TDR), and "Optimizations for windowed games". The last one is for DirectX 10/11 games in a window; you can set it in Windows Settings.
@@ -242,9 +241,9 @@ FACEIT AC checks most of these, and Windows needs the rest. `tests/Static.Tests.
 
 ## 🧹 Clean
 
-`scripts\Clean.ps1` (**[C]**) deletes temp files older than a day and empties the DNS cache. It is never part of Apply ALL, and `-Preview` shows how much it would free.
+`scripts\Clean.ps1` deletes temp files older than a day and empties the DNS cache. It is never part of Apply, and `-Preview` shows how much it would free.
 
-`scripts\Clean.ps1 -Shaders` (**[F]**) also empties the shader caches of NVIDIA, AMD, Intel, Windows and CS2.
+`scripts\Clean.ps1 -Shaders` also empties the shader caches of NVIDIA, AMD, Intel, Windows and CS2.
 
 | | When it helps | What it does not do |
 |---|---|---|
@@ -256,7 +255,7 @@ Files in use stay, and links are never followed. If the cache runs full often, s
 
 ## ↩️ Undo
 
-Menu → **[9] Restore**. It undoes every run, newest first, and puts back each:
+Menu → **[2] Revert** (or `scripts\Restore.ps1`). It undoes every run, newest first, and puts back each:
 
 - service start type
 - registry value
@@ -290,13 +289,13 @@ It shows processes, running services, RAM, CPU load, context switches, interrupt
 
 | Script | Does |
 |---|---|
-| `CS-FPS-OS.ps1` | Menu (self-elevates) |
+| `CS-FPS-OS.ps1` | Menu: Apply and Revert (self-elevates) |
 | `scripts\Audit.ps1 [-Html] [-Json] [-OutputFolder <folder>]` | Read-only report |
 | `scripts\Audit.ps1 -Compare <before.json> [-With <after.json>]` | Compare two reports |
 | `scripts\Audit.ps1 -Save <name>`, `-Compare <a>,<b>` | Measure the background load, compare two measurements |
 | `scripts\Audit.ps1 -Connection` | Where does lag come from? |
-| `scripts\All.ps1 [-Extended] [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-KeepStartup <names>] [-DefenderExclusion] [-Hags] [-SkipApps] [-Preview]` | Every step |
-| `scripts\Services.ps1 [-Extended] [-KeepWifi] [-KeepBluetooth] [-KeepPrinter]` | Services |
+| `scripts\All.ps1 [-Extended] [-Max] [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-KeepStartup <names>] [-DefenderExclusion] [-Hags] [-SkipApps] [-Preview]` | Every step |
+| `scripts\Services.ps1 [-Extended] [-Max] [-KeepWifi] [-KeepBluetooth] [-KeepPrinter]` | Services |
 | `scripts\Tweaks.ps1 [-Extended] [-KeepOneDrive]` | Registry tweaks |
 | `scripts\Tasks.ps1 [-Extended] [-KeepOneDrive] [-KeepStartup <names>]` | Scheduled tasks + startup apps |
 | `scripts\Network.ps1 [-Extended]` | Network adapters |

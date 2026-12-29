@@ -55,7 +55,7 @@ function Get-CsSvchostCheck([bool]$Set, $Count) {
         return New-CsCheck $name 'warn' "set, but not active yet ($($Count.Now) svchost.exe, about $($Count.Grouped) when active). Choose Restart: Shut down is not enough when Fast Startup is on"
     }
     if ($Set) { return New-CsCheck $name 'ok' "on: $($Count.Now) svchost.exe" }
-    if ($Count.Split) { return New-CsCheck $name 'skip' "off, the Windows default: $($Count.Now) svchost.exe, about $($Count.Grouped) with grouping ([M] in the menu, or the Extended set)" }
+    if ($Count.Split) { return New-CsCheck $name 'skip' "off, the Windows default: $($Count.Now) svchost.exe, about $($Count.Grouped) with grouping ([1] Apply in the menu, or scripts\Svchost.ps1)" }
     New-CsCheck $name 'skip' 'off after the next restart'
 }
 

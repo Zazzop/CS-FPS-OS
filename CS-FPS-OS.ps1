@@ -1,12 +1,12 @@
 ﻿#requires -Version 5.1
 <#
 .SYNOPSIS
-    CS-FPS-OS menu. Each choice runs one script from .\scripts.
+    CS-FPS-OS menu: Apply or Revert. Each choice runs one script from .\scripts.
 .DESCRIPTION
     Right-click > Run with PowerShell, or:
         powershell -ExecutionPolicy Bypass -File .\CS-FPS-OS.ps1
     The menu asks for administrator rights once, then stays open until you quit.
-    Every script in .\scripts can also be run on its own (see README).
+    Single steps, Audit, Clean and other options: run the scripts in .\scripts (see README).
 #>
 
 $ErrorActionPreference = 'Continue'
@@ -31,38 +31,26 @@ if (-not $isAdmin -or $PSVersionTable.PSEdition -eq 'Core') {
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 
 $menu = @(
-    @{ Key = '1'; Script = 'Audit';    Text = 'Audit         process count, RAM, hardware, GPU, displays, startup, network, FACEIT readiness (read-only)' }
-    @{ Key = 'H'; Script = 'Audit';    Text = 'Audit report  same, and saves it to the Desktop as HTML + JSON'; Args = @{ Html = $true; Json = $true } }
-    @{ Key = 'S'; Script = 'Audit';    Text = 'Snapshot      measure the background load, before and after (read-only, 1 minute)'; Ask = 'Snapshot' }
-    @{ Key = 'N'; Script = 'Audit';    Text = 'Net test      does lag come from home, the provider or the way to the CS2 servers? (read-only, 30 seconds)'; Args = @{ Connection = $true } }
-    @{ Key = 'P'; Script = 'All';      Text = 'Preview ALL   show every change Apply ALL would make (changes nothing)'; Args = @{ Preview = $true }; Extended = $true }
-    @{ Key = '2'; Script = 'All';      Text = 'Apply ALL     every step below (3-8)'; Confirm = $true; Extended = $true }
-    @{ Key = '3'; Script = 'Services'; Text = 'Services      disable services a CS2 PC does not need (hardware-aware)'; Confirm = $true; Extended = $true }
-    @{ Key = '4'; Script = 'Tweaks';   Text = 'Tweaks        telemetry, suggestions, Game Bar recording, mouse, Sticky Keys prompt, looks'; Confirm = $true; Extended = $true }
-    @{ Key = '5'; Script = 'Tasks';    Text = 'Tasks         scheduled tasks + startup apps' ; Confirm = $true; Extended = $true }
-    @{ Key = '6'; Script = 'Network';  Text = 'Network       adapter power saving off, NetBIOS/discovery/file sharing off'; Confirm = $true; Extended = $true }
-    @{ Key = '7'; Script = 'CS2';      Text = 'CS2           high-performance GPU (for PCs with two GPUs)'; Confirm = $true; Extended = $true }
-    @{ Key = 'G'; Script = 'GPU';      Text = 'GPU           turn on hardware-accelerated GPU scheduling if supported (optional, reboot)'; Confirm = $true; Args = @{ Hags = $true } }
-    @{ Key = 'M'; Script = 'Svchost';  Text = 'Merge svchost fewer svchost.exe in Task Manager, nothing else (less isolation, no FPS, restart)'; Confirm = $true }
-    @{ Key = '8'; Script = 'Apps';     Text = 'Apps          remove ~30 built-in apps (NOT undoable)'; Confirm = $true; Hard = $true; Extended = $true }
-    @{ Key = 'C'; Script = 'Clean';    Text = 'Clean         temp files older than a day, DNS cache (NOT undoable)'; Confirm = $true }
-    @{ Key = 'F'; Script = 'Clean';    Text = 'Fresh shaders same, plus the NVIDIA/AMD/Intel/CS2 shader caches: after a new driver, or with constant stutter (stutters MORE at first)'; Confirm = $true; Args = @{ Shaders = $true } }
-    @{ Key = '9'; Script = 'Restore';  Text = 'Restore       undo everything CS-FPS-OS changed (except removed apps)'; Confirm = $true }
-    @{ Key = 'R'; Script = 'Restore';  Text = 'Restore old   undo only what older versions changed and this one no longer does'; Confirm = $true; Args = @{ Retired = $true } }
+    @{ Key = '1'; Script = 'All';     Text = 'Apply    every setting, for the fewest Windows processes'; Confirm = 'YES'; Args = @{ Extended = $true; Max = $true } }
+    @{ Key = '2'; Script = 'Restore'; Text = 'Revert   undo everything CS-FPS-OS changed (except removed apps)'; Confirm = 'Y' }
 )
 
-# What [E] switches on, and what it costs. Same words as the README.
-$extendedCosts = @(
+# What Apply does, and what it costs. Same content as the README.
+$applyCosts = @(
+    'Services, scheduled tasks, startup apps (Store apps too) and vendor telemetry are switched off'
+    'svchost grouping:         fewer processes, less isolation between Windows services'
     'Search indexing off:      searching in Start, Explorer and Outlook gets slower or misses files'
-    'svchost grouping:         fewer processes in Task Manager, less isolation between services, no FPS'
-    'Crash reports, diagnostics off: troubleshooters stop working, crashes are harder to explain'
-    'Connected devices, clipboard:   no Night light, Phone Link, Win+V history'
-    'SysMain, background Store apps off (no notifications from Store apps)'
-    'Network:                  interrupt moderation off, DSCP 46 for cs2.exe'
-    'CS2:                      fullscreen optimizations off'
-    'Apps (NOT undoable):      OneDrive, Xbox Game Bar, Outlook, Sticky Notes, Camera, Clipchamp, To Do, Phone Link...'
+    'Crash reports and diagnostics off: crashes are harder to explain, troubleshooters stop working'
+    'No Night light, Phone Link, Win+V history, Remote Desktop, file sharing or mobile hotspot'
+    'PRINTING off, even if you have a printer. Hyper-V, WSL, VMware, VirtualBox and Docker stop working'
+    'Store apps may not run in the background: no notifications from them'
+    'Network power saving and interrupt moderation off, DSCP 46 and no fullscreen optimizations for cs2.exe'
 )
-$script:extended = $false
+$removedApps = @(
+    'OneDrive (kept when your Desktop, Documents or Pictures are inside it)'
+    'Outlook, Mail, Sticky Notes, OneNote, To Do, Camera, Sound Recorder, Clipchamp, Media Player, Phone Link'
+    'Xbox app and Game Bar, Copilot, Widgets, Teams, Bing apps, Solitaire, Maps and more'
+)
 
 function Show-Menu {
     Clear-Host
@@ -74,12 +62,10 @@ function Show-Menu {
     Write-Host '  \____|____/      |_|   |_|   |____/       \___/|____/ ' -ForegroundColor White
     Write-Host '        CS2 + FACEIT only Windows. Nothing else runs.' -ForegroundColor DarkGray
     Write-Host ''
+    Write-Host "  Processes running now: $(@(Get-Process).Count)`n" -ForegroundColor White
     foreach ($m in $menu) {
-        $color = if ($m.Script -eq 'Restore') { 'Cyan' } elseif ($m.ContainsKey('Hard')) { 'Yellow' } else { 'Gray' }
-        Write-Host "  [$($m.Key)] $($m.Text)" -ForegroundColor $color
+        Write-Host "  [$($m.Key)] $($m.Text)" -ForegroundColor $(if ($m.Script -eq 'Restore') { 'Cyan' } else { 'Yellow' })
     }
-    if ($script:extended) { Write-Host '  [E] Extended set: ON   (steps 2-8 and Preview also make the unproven or feature-costing changes)' -ForegroundColor Yellow }
-    else { Write-Host '  [E] Extended set: off  (switch on for more changes that are unproven or cost a feature)' -ForegroundColor Gray }
     Write-Host '  [Q] Quit'
     Write-Host ''
     Write-Host '  Never touched: TPM, Secure Boot, VBS/HVCI, bcdedit, Windows Update, Defender, power plan.' -ForegroundColor DarkGray
@@ -95,40 +81,31 @@ try {
     }
 } catch { Write-Verbose $_.Exception.Message }
 
+function Show-ApplyInfo {
+    Write-Host "`n  What Apply does:" -ForegroundColor Yellow
+    foreach ($line in $applyCosts) { Write-Host "    - $line" }
+    Write-Host "`n  Apps it REMOVES. Revert does not bring them back, and notes, mail accounts or recordings kept only in them can be lost:" -ForegroundColor Red
+    foreach ($line in $removedApps) { Write-Host "    - $line" }
+    Write-Host "`n  Everything else is undone by [2] Revert. No FPS gain has been measured." -ForegroundColor Yellow
+}
+
 while ($true) {
     Show-Menu
     $choice = (Read-Host "`n  Choice").Trim().ToUpperInvariant()
     if ($choice -eq 'Q') { break }
-    if ($choice -eq 'E') {
-        if ($script:extended) { $script:extended = $false; continue }
-        Write-Host "`n  The Extended set has no measured FPS gain in CS2. It costs you:" -ForegroundColor Yellow
-        foreach ($line in $extendedCosts) { Write-Host "    - $line" }
-        $script:extended = (Read-Host "`n  Switch it on? Type Y") -eq 'Y'
-        continue
-    }
     $item = $menu | Where-Object { $_.Key -eq $choice }
     if (-not $item) { continue }
 
-    if ($item.ContainsKey('Confirm')) {
-        $word = if ($item.ContainsKey('Hard') -or $item.Script -eq 'All') { 'YES' } else { 'Y' }
-        if ($item.Script -eq 'All') {
-            Write-Host "`n  Disables services, scheduled tasks and startup apps, removes ~30 built-in apps, turns off network power saving." -ForegroundColor Yellow
-            Write-Host '  Everything except app removal is undone by [9] Restore.' -ForegroundColor Yellow
-        }
-        if ($script:extended -and $item.ContainsKey('Extended')) { Write-Host "`n  Extended set: ON" -ForegroundColor Yellow }
-        if ($script:otherUser -and $item.Script -ne 'Restore') { Write-Host "`n  [!] You are signed in as $script:otherUser. Per-user settings would go to $env:USERNAME instead." -ForegroundColor Yellow }
-        if ((Read-Host "`n  Run '$($item.Script)'? Type $word to continue") -ne $word) { continue }
-    }
-
     $runArgs = @{}
     if ($item.ContainsKey('Args')) { foreach ($k in $item.Args.Keys) { $runArgs[$k] = $item.Args[$k] } }
-    if ($script:extended -and $item.ContainsKey('Extended')) { $runArgs['Extended'] = $true }
-    if ($item.ContainsKey('Ask')) {
-        Write-Host "`n  For a fair number: reboot, wait 5 minutes, close everything. Take 'before', apply, reboot, take 'after'."
-        $name = (Read-Host '  Name of this snapshot (before / after), or C to compare before and after').Trim()
-        if (-not $name) { continue }
-        if ($name -eq 'C') { $runArgs['Compare'] = 'before', 'after' } else { $runArgs['Save'] = $name }
-    }
+    if ($item.Script -eq 'All') {
+        Show-ApplyInfo
+        if ($script:otherUser) { Write-Host "`n  [!] You are signed in as $script:otherUser. Per-user settings would go to $env:USERNAME instead." -ForegroundColor Yellow }
+        $answer = (Read-Host "`n  Type $($item.Confirm) to apply, P to only list every change, or press Enter to go back").Trim()
+        if ($answer -eq 'P') { $runArgs['Preview'] = $true }
+        elseif ($answer -ne $item.Confirm) { continue }
+    } elseif ((Read-Host "`n  Undo everything? Type $($item.Confirm) to continue").Trim() -ne $item.Confirm) { continue }
+
     try { & (Join-Path $scripts "$($item.Script).ps1") @runArgs }
     catch { Write-Host "  [!] $($_.Exception.Message)" -ForegroundColor Red }
     Write-Host ''

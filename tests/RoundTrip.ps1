@@ -24,7 +24,7 @@ $x = $cfg.Extended
 $backups = "$env:ProgramData\CS-FPS-OS"
 $groups = @($cfg.Groups) + $x.Groups
 $defaultServices = @($cfg.Services) + $cfg.UserServices + @($cfg.Groups | ForEach-Object { $_.Services; $_.UserServices })
-$otherServices = @($x.Services) + $x.UserServices + @($x.Groups | ForEach-Object { $_.Services; $_.UserServices }) + $cfg.Retired.Services
+$otherServices = @($x.Services) + $x.UserServices + @($x.Groups | ForEach-Object { $_.Services; $_.UserServices }) + $cfg.Max.Services + $cfg.Retired.Services
 $defaultValues = @(@($cfg.Registry) + $cfg.ActiveHours | ForEach-Object { "$($_.Path)|$($_.Name)" })
 $otherValues = @($x.Registry | ForEach-Object { "$($_.Path)|$($_.Name)" }) + $cfg.Retired.Registry + 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\QoS|Do not use NLA' +
     @($cfg.Gpu.Settings | ForEach-Object { "$($_.Path)|$($_.Name)" })
@@ -58,6 +58,9 @@ $startup = [Environment]::GetFolderPath('Startup')
 [void][System.IO.Directory]::CreateDirectory($startup)
 $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $startup 'CsFpsOsTest.lnk'))
 $link.TargetPath = "$env:SystemRoot\System32\notepad.exe"; $link.Save()
+# A Store app that starts at sign-in.
+$storeTask = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\CsFpsOsTest_x\Start'
+Set-Value $storeTask 'State' 'DWord' 2
 # An Edge updater task, in case this image has none that is enabled.
 Register-ScheduledTask -TaskPath '\' -TaskName 'MicrosoftEdgeUpdateTaskCsFpsOsTest' -Action (New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c exit') -Force | Out-Null
 # Sticky Keys at its default, Filter Keys in use.
@@ -72,6 +75,7 @@ function Get-Snapshot {
     }
     $snap["reg|$layers|cs2"] = Get-Value $layers $cs2
     $snap["reg|$gpu|cs2"] = Get-Value $gpu $cs2
+    $snap["reg|$storeTask|State"] = Get-Value $storeTask 'State'
     $startupKeys = foreach ($hive in 'HKCU:', 'HKLM:') { foreach ($sub in 'Run', 'Run32', 'StartupFolder') { "$($approved -replace '^HKCU:', $hive)\$sub" } }
     foreach ($key in $startupKeys) {
         $item = Get-Item -LiteralPath $key -ErrorAction SilentlyContinue
@@ -133,16 +137,18 @@ Assert ((Get-Value $layers $cs2) -eq 'String:~ RUNASADMIN') 'the default set lea
 Assert ((Get-Value $gpu $cs2) -eq 'String:SwapEffectUpgradeEnable=1;GpuPreference=2;') 'GPU preference merged with your own setting'
 Assert ((Get-Value "$approved\Run" 'CsFpsOsTest') -like 'Binary:3,*') 'startup app from the Run key switched off'
 Assert ((Get-Value "$approved\StartupFolder" 'CsFpsOsTest.lnk') -like 'Binary:3,*') 'startup app from the Startup folder switched off'
+Assert ((Get-Value $storeTask 'State') -eq 'DWord:2') 'the default set leaves startup apps from the Store alone'
 Assert ((Get-Value 'HKCU:\Control Panel\Accessibility\StickyKeys' 'Flags') -eq 'String:506') 'Sticky Keys hotkey off'
 Assert ((Get-Value 'HKCU:\Control Panel\Accessibility\Keyboard Response' 'Flags') -eq 'String:127') 'Filter Keys in use: left alone'
 $protected = @($cfg.Protected | Where-Object { $s = Get-Service -Name $_ -ErrorAction SilentlyContinue; $s -and $s.StartType -eq 'Disabled' })
 Write-Host "protected services that are disabled on this image: $($protected -join ', ')"
 
 Write-Host "`n######## 2. Extended set on top" -ForegroundColor Cyan
-[void](Invoke-Apply @{ Extended = $true; Hags = $true })
+[void](Invoke-Apply @{ Extended = $true; Max = $true; Hags = $true })
 $extended = Get-Snapshot
 $changed = @(Compare-Snapshot $before $extended)
 Assert ((Get-Value $layers $cs2) -eq 'String:~ RUNASADMIN DISABLEDXMAXIMIZEDWINDOWEDMODE') 'compatibility flag added, yours kept'
+Assert ((Get-Value $storeTask 'State') -eq 'DWord:1') 'startup app from the Store switched off'
 Assert ($extended['qos|CS-FPS-OS CS2'] -eq 'True') 'QoS policy exists'
 Assert ((Get-Value 'HKLM:\SYSTEM\CurrentControlSet\Control' 'SvcHostSplitThresholdInKB') -eq 'DWord:-1') 'svchost grouping set'
 Assert ((Get-Value 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode') -eq 'DWord:2') 'GPU scheduling set with -Hags'
@@ -151,7 +157,7 @@ Assert (-not $hit.Count) "Extended leaves retired settings alone $($hit -join ',
 
 Write-Host "`n######## 3. The same again changes nothing" -ForegroundColor Cyan
 $n = (Get-OpenBackups).Count
-$again = Invoke-Apply @{ Extended = $true; Hags = $true }
+$again = Invoke-Apply @{ Extended = $true; Max = $true; Hags = $true }
 Assert ($again.Changed -eq 0) 'a second run finds nothing to change'
 Assert ((Get-OpenBackups).Count -eq $n) 'and writes no backup'
 

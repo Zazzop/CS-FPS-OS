@@ -24,6 +24,7 @@ $script:HwCache     = @{}
 $script:QosName     = 'CS-FPS-OS CS2'
 $script:LayersKey   = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'
 $script:GpuPrefKey  = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
+$script:StoreStartupKey = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData'
 $script:SidAdmins   = New-Object System.Security.Principal.SecurityIdentifier 'S-1-5-32-544'
 $script:SidSystem   = New-Object System.Security.Principal.SecurityIdentifier 'S-1-5-18'
 
@@ -425,10 +426,13 @@ function Step-Services($P, $O) {
     Write-Step 'Services'
     $svc = @($P.Services); $user = @($P.UserServices); $groups = @($P.Groups)
     if (Test-CsOption $O 'Extended') { $svc += $P.Extended.Services; $user += $P.Extended.UserServices; $groups += $P.Extended.Groups }
+    $max = Test-CsOption $O 'Max'
+    if ($max) { $svc += $P.Max.Services }
     foreach ($g in $groups) {
-        if ((Test-CsOption $O "Keep$($g.Detect)") -or (Test-CsHardware $g.Detect)) { Write-Skip "$($g.Name): needed on this PC, kept"; continue }
+        $force = $max -and $P.Max.Groups -contains $g.Detect
+        if ((Test-CsOption $O "Keep$($g.Detect)") -or (-not $force -and (Test-CsHardware $g.Detect))) { Write-Skip "$($g.Name): needed on this PC, kept"; continue }
         $svc += $g.Services; $user += $g.UserServices
-        Write-Host "  [*] $($g.Name): not needed on this PC" -ForegroundColor White
+        Write-Host "  [*] $($g.Name): $(if ($force) { 'off, asked for with -Max' } else { 'not needed on this PC' })" -ForegroundColor White
     }
     $changes = @(
         foreach ($s in $svc)  { if ($P.Protected -notcontains $s) { New-CsServiceChange $s } }
@@ -551,13 +555,22 @@ function Step-Tasks($P, $O) {
     $keep = '\b(?:' + $P.StartupKeep + $(if ($keepOneDrive) { '|onedrive' }) + ')'   # word start only: "rog" must not match "Program Files"
     $mine = @(if (Test-CsOption $O 'KeepStartup') { $O['KeepStartup'] -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ } })
     $off = [byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+    $isKept = {
+        param([string]$Text)
+        # Without the profile folder: "C:\Users\Asus\..." must not keep every app of a user called Asus.
+        $plain = $Text -replace '[A-Za-z]:\\Users\\[^\\"]+\\', '\'
+        (Test-CsMatch $plain $keep) -or @($mine | Where-Object { Test-CsMatch $Text ([regex]::Escape($_)) }).Count -gt 0
+    }
     foreach ($e in Get-CsStartupEntries) {
         if ($e.Off) { continue }
-        $text = "$($e.Name) $($e.Target)"
-        # Without the profile folder: "C:\Users\Asus\..." must not keep every app of a user called Asus.
-        $plain = $text -replace '[A-Za-z]:\\Users\\[^\\"]+\\', '\'
-        if ((Test-CsMatch $plain $keep) -or @($mine | Where-Object { Test-CsMatch $text ([regex]::Escape($_)) }).Count) { Write-Skip "kept: $($e.Name)"; continue }
+        if (& $isKept "$($e.Name) $($e.Target)") { Write-Skip "kept: $($e.Name)"; continue }
         New-CsRegChange $e.Approved $e.Name 'Binary' $off "startup off: $($e.Name)"
+    }
+    if (Test-CsOption $O 'Extended') {
+        foreach ($t in Get-CsStoreStartupTasks) {
+            if (& $isKept $t.Name) { Write-Skip "kept: $($t.Name)"; continue }
+            New-CsRegChange $t.Path 'State' 'DWord' 1 "startup off (Store app): $($t.Name)"
+        }
     }
 }
 
@@ -762,7 +775,7 @@ function Invoke-CsRun {
     <#
       Runs one or more steps with a single backup file, restore point and log.
       Steps: Services, Tweaks, Svchost (also part of Tweaks with Extended), Tasks, Network, CS2, Gpu, Apps (Apps always runs last: it cannot be undone).
-      Options: Extended, KeepPrinter, KeepBluetooth, KeepWifi, KeepOneDrive, KeepStartup, DefenderExclusion, Hags.
+      Options: Extended, Max, KeepPrinter, KeepBluetooth, KeepWifi, KeepOneDrive, KeepStartup, DefenderExclusion, Hags.
       -Preview: read-only; prints what would change and writes nothing.
       Returns one object: Changed, Failed (single changes), FailedSteps, Backup.
     #>
@@ -781,7 +794,7 @@ function Invoke-CsRun {
         $p = Get-CsProfile
         $ordered = @($script:AllSteps | Where-Object { $Steps -contains $_ })
         if ($Preview) { Write-Host "`n  PREVIEW: nothing will be changed." -ForegroundColor Magenta }
-        Write-Host "  Set: $(if (Test-CsOption $Options 'Extended') { 'Default + Extended' } else { 'Default' })" -ForegroundColor White
+        Write-Host "  Set: Default$(if (Test-CsOption $Options 'Extended') { ' + Extended' })$(if (Test-CsOption $Options 'Max') { ' + Max' })" -ForegroundColor White
 
         $other = Get-CsUserMismatch
         if ($other) {
@@ -835,7 +848,8 @@ function Get-CsRestoreAllowList($P) {
         StartupKeys   = @(Get-CsRunKeys | ForEach-Object { $_.Approved }) + @(Get-CsStartupFolders | ForEach-Object { $_.Approved })
         Cs2Keys       = @($script:LayersKey, $script:GpuPrefKey)
         NetBios       = $true
-        Services      = @($P.Services) + $P.UserServices + $x.Services + $x.UserServices + $old.Services +
+        StoreStartup  = $true
+        Services      = @($P.Services) + $P.UserServices + $x.Services + $x.UserServices + $P.Max.Services + $old.Services +
                         @(@($P.Groups) + $x.Groups | ForEach-Object { $_.Services; $_.UserServices })
         Tasks         = @($P.Tasks) + $x.Tasks + $old.Tasks
         TaskPatterns  = @($P.TaskPatterns) + $x.TaskPatterns + $old.TaskPatterns
@@ -847,13 +861,18 @@ function Get-CsRestoreAllowList($P) {
 # Only what older versions changed and this one no longer does.
 function Get-CsRetiredAllowList($P) {
     @{
-        Values = @($P.Retired.Registry); StartupKeys = @(); Cs2Keys = @(); NetBios = $false
+        Values = @($P.Retired.Registry); StartupKeys = @(); Cs2Keys = @(); NetBios = $false; StoreStartup = $false
         Services = @($P.Retired.Services); Tasks = @($P.Retired.Tasks); TaskPatterns = @($P.Retired.TaskPatterns)
         NicProperties = @($P.Retired.NicProperties); Lists = @('Registry', 'Services', 'Tasks', 'NicProps')
     }
 }
 
+# <package>\<task> under the Store startup key, nothing above or below it.
+function Test-CsStoreStartupPath([string]$Path) { $Path -match ('^' + [regex]::Escape($script:StoreStartupKey) + '\\[^\\]+\\[^\\]+$') }
+
 function Test-CsRestoreRegistry($Entry, $Allow) {
+    # Only a task that was on is ever changed, so 2 is the only value to go back to.
+    if (Test-CsStoreStartupPath $Entry.Path) { return $Allow.StoreStartup -and $Entry.Name -eq 'State' -and $Entry.Existed -and $Entry.Kind -eq 'DWord' -and "$($Entry.Value)" -eq '2' }
     $nbt = '^HKLM:\\SYSTEM\\CurrentControlSet\\Services\\NetBT\\Parameters\\Interfaces\\Tcpip_\{[0-9A-Fa-f-]{36}\}$'
     ($Allow.Values -contains "$($Entry.Path)|$($Entry.Name)" -or $Allow.StartupKeys -contains $Entry.Path -or
         ($Allow.Cs2Keys -contains $Entry.Path -and $Entry.Name -like '*\cs2.exe') -or
@@ -917,6 +936,7 @@ function Restore-CsEntry([string]$List, $Entry) {
     }
     switch ($List) {
         'Registry' {
+            if ((Test-CsStoreStartupPath $Entry.Path) -and -not (Test-Path -LiteralPath $Entry.Path)) { return 'Gone' }   # the app was removed
             $now = Get-CsRegState $Entry.Path $Entry.Name
             if (-not $Entry.Existed) {
                 if ($now.Existed) { Remove-CsRegValue $Entry.Path $Entry.Name }
@@ -1104,7 +1124,7 @@ function Show-CsRetiredHint($P) {
             }
         } catch { Write-Verbose "$($f.Name): $($_.Exception.Message)" }
     }
-    if ($n) { Write-Bad "$n change(s) from an older version are no longer recommended (for example: Edge and WebView2 updates off). Undo only those with scripts\Restore.ps1 -Retired, or [R] in the menu." }
+    if ($n) { Write-Bad "$n change(s) from an older version are no longer recommended (for example: Edge and WebView2 updates off). Undo only those with scripts\Restore.ps1 -Retired." }
 }
 
 Export-ModuleMember -Function Get-CsProfile, Test-CsAdmin, Test-CsHardware, Invoke-CsRun, Invoke-CsRestore,
