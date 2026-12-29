@@ -38,7 +38,7 @@ Bu yüzden *"missing security updates"*, TPM ya da HVCI hatası vermez.
 PowerShell'i **yönetici olarak** aç:
 
 ```powershell
-$v='v1.3.0'; $sha='644B7B5E31155E7DF0D7C79B3D1A21CF36A59F19BABA95E1FC6D5D4B97202271'; $z="$env:TEMP\CS-FPS-OS-$v.zip"; $d="$env:TEMP\CS-FPS-OS-$v"
+$v='v1.4.0'; $sha='D0769C3112518468E05E2CDC4B7B72D228247834762C8D32B0F7586DF526C789'; $z="$env:TEMP\CS-FPS-OS-$v.zip"; $d="$env:TEMP\CS-FPS-OS-$v"
 iwr "https://github.com/Zazzop/CS-FPS-OS/releases/download/$v/CS-FPS-OS-$v.zip" -OutFile $z -UseBasicParsing
 if ((Get-FileHash $z -Algorithm SHA256).Hash -ne $sha) { Remove-Item $z; throw 'SHA-256 mismatch: download not trusted' }
 Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS-OS.ps1"
