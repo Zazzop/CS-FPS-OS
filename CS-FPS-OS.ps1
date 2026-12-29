@@ -39,17 +39,19 @@ $menu = @(
 $applyCosts = @(
     'Services, scheduled tasks, startup apps (Store apps too) and vendor telemetry are switched off'
     'svchost grouping:         fewer processes, less isolation between Windows services'
-    'Search indexing off:      searching in Start, Explorer and Outlook gets slower or misses files'
+    'SEARCH off:               typing in Start and Win+S do nothing. Open apps from the Start menu list'
+    'Search indexing off:      searching in Explorer and Outlook gets slower or misses files'
     'Crash reports and diagnostics off: crashes are harder to explain, troubleshooters stop working'
     'No Night light, Phone Link, Win+V history, Remote Desktop, file sharing or mobile hotspot'
     'PRINTING off, even if you have a printer. Hyper-V, WSL, VMware, VirtualBox and Docker stop working'
-    'Store apps may not run in the background: no notifications from them'
+    'Store apps may not run in the background: no notifications from them. No data usage page or data limits'
     'Network power saving and interrupt moderation off, DSCP 46 and no fullscreen optimizations for cs2.exe'
 )
 $removedApps = @(
     'OneDrive (kept when your Desktop, Documents or Pictures are inside it)'
     'Outlook, Mail, Sticky Notes, OneNote, To Do, Camera, Sound Recorder, Clipchamp, Media Player, Phone Link'
     'Xbox app and Game Bar, Copilot, Widgets, Teams, Bing apps, Solitaire, Maps and more'
+    'Netflix, Prime Video, Disney+, Amazon, TikTok, Instagram, Facebook, LinkedIn, Candy Crush, Whiteboard, Journal, PC Manager'
 )
 
 function Show-Menu {

@@ -23,7 +23,7 @@ It goes as far as the AtlasOS / Tiny11 school of debloating, but it stops where 
 Stripped builds such as AtlasOS, ReviOS and Tiny11 fail FACEIT with *"missing security updates"*, TPM or HVCI errors. CS-FPS-OS does not.
 
 **What it buys you:** fewer background processes, less RAM in use, no pop-ups over the game, more privacy and a smaller attack surface.
-**What it does not promise:** FPS. No source we found has measured a CS2 FPS or latency gain from switching off any of these services, tasks or apps. Measure your own PC with **Snapshot** (below) and a CS2 benchmark.
+**What it does not promise:** FPS. No source we found has measured a CS2 FPS or latency gain from switching off any one of these services, tasks or apps ([what others did measure](#what-other-people-measured)). Measure your own PC with **Snapshot** (below) and a CS2 benchmark.
 
 | | Stock Windows 11 | Default | With `-Extended` |
 |---|---|---|---|
@@ -62,7 +62,7 @@ Or download the ZIP from [Releases](https://github.com/Zazzop/CS-FPS-OS/releases
 > [!WARNING]
 > Apply **removes apps, and Revert does not bring them back**: OneDrive, Outlook, Mail, Sticky Notes, OneNote, To Do, Camera, Sound Recorder and more. Notes, mail accounts and recordings kept only in them can be lost. Save them first. [What else it costs](#-default-and-extended).
 >
-> It also switches off **printing, even if you have a printer**, and the services of Hyper-V, WSL, VMware, VirtualBox and Docker. Revert puts those back.
+> It also switches off **Windows Search: typing in Start and `Win+S` do nothing**, so you open apps from the Start menu list. **Printing goes off too, even if you have a printer**, and so do the services of Hyper-V, WSL, VMware, VirtualBox and Docker. Revert puts all of these back.
 
 **Order:** `P` to read the list → `YES` → **Restart**.
 
@@ -103,14 +103,17 @@ Audit changes nothing. It can also save its result and compare two results:
 | Area | Default | Extended adds | What Extended costs you |
 |---|---|---|---|
 | **Services** | Up to 76, most of them start-on-demand and not running anyway: telemetry (DiagTrack), Xbox network services, Remote Desktop and remote registry, WinRM, file sharing server, UPnP/SSDP, IP Helper, hotspot, P2P, maps, location, phone, wallet, plus the hardware groups below | Up to 13 of Windows: Search indexer, SysMain, crash reports (WER), diagnostics (DPS), connected devices, clipboard history, media flyout, WSL file access. Up to 10 of PC makers, telemetry only: Intel, HP, Dell, old NVIDIA drivers | Search in Start, Explorer and Outlook gets slower or misses files. No crash reports when CS2 or a driver crashes. Troubleshooters stop working. No Night light, Phone Link, or `Win+V` history |
-| **Registry** | Telemetry at "required only", no ads or suggestions, no Search box, Recall data or Game DVR; Game Mode on; mouse acceleration off; no Sticky Keys prompt; active hours; no animations or transparency | svchost grouping (`SvcHostSplitThresholdInKB`), Store apps may not run in the background, `SystemResponsiveness = 10`, OneDrive sync off, no linking to a phone | **Less isolation between services** (one crash takes several down): Microsoft split them for [reliability and security](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring). No notifications from Store apps |
+| **Registry** | Telemetry at "required only", no ads or suggestions, no Search box, Recall data or Game DVR; Game Mode on; mouse acceleration off; no Sticky Keys prompt; active hours; no animations or transparency | svchost grouping (`SvcHostSplitThresholdInKB`), Store apps may not run in the background, `SystemResponsiveness = 10`, OneDrive sync off, no linking to a phone, no Resume from a phone | **Less isolation between services** (one crash takes several down): Microsoft split them for [reliability and security](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring). No notifications from Store apps |
 | **Scheduled tasks** | 12: CEIP, feedback, disk diagnostics, maps, startup statistics | Crash report queue, OneDrive tasks | See above |
 | **Startup apps** | Run keys and Startup folders are switched off the way Task Manager does it, except: Steam, FACEIT, voice apps, GPU/audio/headset/peripheral software, touchpad drivers, OEM fan and power tools, antivirus, VPNs, password managers, streaming tools and OneDrive. `-KeepStartup 'Spotify,Notion'` keeps more | OneDrive and startup apps from the Store (Spotify, WhatsApp...), with the same exceptions | They start only when you open them |
 | **Network adapter** | Energy saving off, RSS on, discovery, file sharing and NetBIOS off | Interrupt moderation off, DSCP 46 for `cs2.exe` | More CPU time during downloads. Some network devices [handle tagged packets badly](https://learn.microsoft.com/en-us/gaming/gdk/_content/gc/networking/overviews/qos-packet-tagging) |
 | **CS2** | High-performance GPU | Fullscreen optimizations off | Slower Alt-Tab, no overlays on top |
-| **Apps (NOT undoable)** | About 30 without data of yours: Copilot, Widgets, Teams, Bing apps, Solitaire, Office hub, Xbox app, Maps, Dev Home, Feedback Hub, Quick Assist... | OneDrive, Xbox Game Bar, Outlook, Mail, Sticky Notes, OneNote, To Do, Clipchamp, Power Automate, Camera, Clock, Sound Recorder, Media Player, Phone Link, Get Help | **Notes, mail accounts, recordings and projects kept only in these apps can be lost**. Without Xbox Game Bar, Windows may ask for an app for "ms-gamingoverlay" links: reinstall it from the Store (9NZKPSTSNW4P) |
+| **Apps (NOT undoable)** | About 40 without data of yours: Copilot, Widgets, Teams, Bing apps, Solitaire, Office hub, Xbox app, Maps, Dev Home, Feedback Hub, Quick Assist... | OneDrive, Xbox Game Bar, Outlook, Mail, Sticky Notes, OneNote, To Do, Clipchamp, Power Automate, Camera, Clock, Sound Recorder, Media Player, Phone Link, Get Help, Journal, Whiteboard, PC Manager, and apps that come with many PCs: Netflix, Prime Video, Disney+, Amazon, TikTok, Instagram, Facebook, LinkedIn, Candy Crush | **Notes, mail accounts, recordings and projects kept only in these apps can be lost**. Without Xbox Game Bar, Windows may ask for an app for "ms-gamingoverlay" links: reinstall it from the Store (9NZKPSTSNW4P) |
 
-**`-Max`** is a separate switch that **[1] Apply** also uses. It switches off the printing services even when a printer is installed (`-KeepPrinter` keeps them) and up to 19 services of virtual machines, WSL and containers. The hypervisor, `HvHost` and VBS stay: FACEIT asks for them.
+**`-Max`** is a separate switch that **[1] Apply** also uses. It switches off the printing services even when a printer is installed (`-KeepPrinter` keeps them) and up to 19 services of virtual machines, WSL and containers. The hypervisor, `HvHost` and VBS stay: FACEIT asks for them. It also switches off:
+
+- **The Search window**, with the Windows policy "Fully disable Search UI" (`DisableSearch`). Typing in Start, `Win+S` and the Search button stop working. File Explorer keeps its own search box. Without the policy, Search keeps `SearchHost.exe` and 6 WebView2 processes open in our test machine. Whether all of them go away with it is not measured yet.
+- **The data usage page** (`DusmSvc`), and with it data limits for metered networks. It runs in a `svchost.exe` of its own.
 
 With `-Extended`, add `-KeepOneDrive` to keep OneDrive. It is kept anyway when your Desktop, Documents or Pictures are backed up to it.
 The policies that block consumer app installs (`CloudContent`) only act on Enterprise and Education; on Home and Pro the per-user values do the work.
@@ -240,6 +243,19 @@ FACEIT AC checks most of these, and Windows needs the rest. `tests/Static.Tests.
 | Process Lasso, CPU affinity | CS2 places its own threads. A CS2 developer [asked players not to use it](https://cybersport.metaratings.ru/news/razrabotchik-cs2-prosit-igrokov-ne-ispolzovat-programmu-process-lasso-386276/) |
 | Disabling VBS/HVCI "for FPS" | About 2-3 % average FPS in the two CS2 tests from 2026 we found, less security, and FACEIT can stop letting you play |
 
+### What other people measured
+
+What we found on background programs and CS2. Small tests by single people, none repeated by us.
+
+| Program | Result | What to do |
+|---|---|---|
+| **Discord** | Closed: [1 % lows 3-6 % higher, average FPS the same](https://gamer.origo.hu/2026/02/16/ennyi-fps-t-buksz-ha-cs2-kozben-fut-a-discord/). A seller of a tuning tool reports [16 % lower average FPS](https://x.com/SynezOS/status/2118830592200491413) with an untuned Discord, so read that one with care | The best measured candidate. Close it for ranked matches, or switch off its overlay and hardware acceleration. CS-FPS-OS leaves it alone: many players need it |
+| **Whole debloated Windows** | [Stock 147 processes, 274.9 FPS 1 % low; AtlasOS 96 and 320.9; FSOS-X 90 and 304.5](https://x.com/ThourCS2/status/2081016131889070318). AtlasOS had the lowest average FPS of the three | Fewer processes may help the lows, but those builds change much more than processes. The fewest processes did not win |
+| **Random services off** | [Cleaned up Windows, did not fix CS2 stutter](https://github.com/Danil1ch/Windows-11-CS2-Optimization-Research) | Do it for a quiet PC, not for FPS |
+| **Browser, Discord or other Chromium windows on a second monitor** | [Hard freezes](https://github.com/Danil1ch/Windows-11-CS2-Optimization-Research) with two monitors of different refresh rates | Close or minimise them while you play |
+| **NVIDIA Instant Replay** | [Less load helped](https://github.com/Danil1ch/Windows-11-CS2-Optimization-Research): shorter replay, lower bitrate | Switch it off if you do not use it |
+| **RGB software** | SignalRGB: [lower 0.2 % lows in one game, no difference in another](https://tech.yahoo.com/gaming/articles/microstutter-games-rgb-software-might-160017246.html). Not tested in CS2 | Save the lighting to the device if it can, then close the program |
+
 ## 🧹 Clean
 
 `scripts\Clean.ps1` deletes temp files older than a day and empties the DNS cache. It is never part of Apply, and `-Preview` shows how much it would free.
@@ -297,7 +313,7 @@ It shows processes, running services, RAM, CPU load, context switches, interrupt
 | `scripts\Audit.ps1 -Connection` | Where does lag come from? |
 | `scripts\All.ps1 [-Extended] [-Max] [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-KeepStartup <names>] [-DefenderExclusion] [-Hags] [-SkipApps] [-Preview]` | Every step |
 | `scripts\Services.ps1 [-Extended] [-Max] [-KeepWifi] [-KeepBluetooth] [-KeepPrinter]` | Services |
-| `scripts\Tweaks.ps1 [-Extended] [-KeepOneDrive]` | Registry tweaks |
+| `scripts\Tweaks.ps1 [-Extended] [-Max] [-KeepOneDrive]` | Registry tweaks |
 | `scripts\Tasks.ps1 [-Extended] [-KeepOneDrive] [-KeepStartup <names>]` | Scheduled tasks + startup apps |
 | `scripts\Network.ps1 [-Extended]` | Network adapters |
 | `scripts\CS2.ps1 [-Extended] [-DefenderExclusion]` | cs2.exe; optional Defender exclusion |

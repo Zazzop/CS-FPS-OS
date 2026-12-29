@@ -6,7 +6,7 @@
 #   * The top level is what every run applies.
 #   * Extended is added only by -Extended: reversible, but it costs a feature or some isolation, or nobody has
 #     shown that it helps. It also holds the apps whose removal can take your data with it.
-#   * Max is added only by -Max: printing and virtual machines off, whatever the hardware.
+#   * Max is added only by -Max: printing, virtual machines and the Search window off, whatever the hardware.
 #   * Retired is what older versions changed and this one does not. Apply ignores it, Restore still accepts it.
 #     NEVER just delete an entry from a list: move it to Retired, or people who applied it cannot undo it.
 @{
@@ -149,7 +149,9 @@
         'Microsoft.StartExperiencesApp', 'Microsoft.Wallet', 'Microsoft.Windows.DevHome',
         'Microsoft.WindowsFeedbackHub', 'Microsoft.WindowsMaps', 'Microsoft.ZuneVideo',
         'MicrosoftCorporationII.QuickAssist', 'MSTeams', 'MicrosoftTeams', 'Microsoft.549981C3F5F10',
-        'MicrosoftWindows.Client.WebExperience', 'Microsoft.News', 'Microsoft.Messaging', 'Microsoft.OneConnect', 'Microsoft.Print3D'
+        'MicrosoftWindows.Client.WebExperience', 'Microsoft.News', 'Microsoft.Messaging', 'Microsoft.OneConnect', 'Microsoft.Print3D',
+        'Microsoft.WidgetsPlatformRuntime', 'Microsoft.Windows.AIHub', 'Microsoft.3DBuilder', 'Microsoft.NetworkSpeedTest', 'Microsoft.Office.Sway',
+        'Microsoft.BingTranslator', 'Microsoft.BingTravel', 'Microsoft.BingFoodAndDrink', 'Microsoft.BingHealthAndFitness'
     )
     # Never removed, even if a pattern above would match them.
     AppxKeep = @(
@@ -287,6 +289,8 @@
             @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control'; Name = 'SvcHostSplitThresholdInKB'; Kind = 'DWord'; Value = 0xFFFFFFFF }
             # This PC cannot be linked to a phone
             @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'EnableMmx'; Kind = 'DWord'; Value = 0 }
+            # Resume ("continue what you had open on your phone"). CrossDeviceResume.exe may still start on some builds
+            @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CrossDeviceResume\Configuration'; Name = 'IsResumeAllowed'; Kind = 'DWord'; Value = 0 }
             # Windows Error Reporting off
             @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting'; Name = 'Disabled'; Kind = 'DWord'; Value = 1 }
             # OneDrive stops syncing
@@ -302,7 +306,13 @@
             'Clipchamp.Clipchamp', 'Microsoft.GetHelp', 'Microsoft.MicrosoftStickyNotes', 'Microsoft.Office.OneNote',
             'Microsoft.OutlookForWindows', 'microsoft.windowscommunicationsapps', 'Microsoft.PowerAutomateDesktop', 'Microsoft.Todos',
             'Microsoft.WindowsAlarms', 'Microsoft.WindowsCamera', 'Microsoft.WindowsSoundRecorder', 'Microsoft.ZuneMusic',
-            'Microsoft.YourPhone', 'MicrosoftWindows.CrossDevice'
+            'Microsoft.YourPhone', 'MicrosoftWindows.CrossDevice',
+            'Microsoft.M365Companions', 'MicrosoftCorporationII.Windows365', 'Microsoft.MicrosoftJournal', 'Microsoft.Whiteboard',
+            'Microsoft.PCManager', 'Microsoft.MicrosoftPCManager',
+            # Apps from other companies that come with many new PCs
+            '7EE7776C.LinkedInforWindows', 'BytedancePte.Ltd.TikTok', 'FACEBOOK.FACEBOOK', 'Facebook.Instagram', 'Facebook.InstagramBeta',
+            '4DF9E0F8.Netflix', 'Disney.37853FC22B2CE', 'AmazonVideo.PrimeVideo', 'Amazon.com.Amazon',
+            'king.com.CandyCrushSaga', 'king.com.CandyCrushSodaSaga', 'king.com.BubbleWitch3Saga'
         )
         # Not restorable, and never removed on a dual-CCD X3D CPU.
         AppxGameBar = @(
@@ -321,7 +331,13 @@
             'vmms', 'hns', 'nvagent', 'WSLService', 'LxssManager',
             'vmicguestinterface', 'vmicheartbeat', 'vmickvpexchange', 'vmicrdv', 'vmicshutdown', 'vmictimesync', 'vmicvmsession', 'vmicvss',
             'VMAuthdService', 'VMnetDHCP', 'VMware NAT Service', 'VMUSBArbService',   # VMware
-            'VBoxSDS', 'com.docker.service'                                          # VirtualBox, Docker Desktop
+            'VBoxSDS', 'com.docker.service',                                         # VirtualBox, Docker Desktop
+            'DusmSvc'                                                                # data usage page and data limits; one svchost.exe of its own
+        )
+        Registry = @(
+            # Policy "Fully disable Search UI": typing in Start, Win+S and the Search button do nothing any more. Apps are opened from
+            # the Start menu list. File Explorer has its own search box
+            @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search'; Name = 'DisableSearch'; Kind = 'DWord'; Value = 1 }
         )
     }
 

@@ -23,7 +23,7 @@ AtlasOS ve Tiny11 kadar agresif temizler, ama FACEIT'in kontrol ettiği her şey
 Bu yüzden *"missing security updates"*, TPM ya da HVCI hatası vermez.
 
 **Ne kazandırır:** daha az arka plan işlemi, daha az RAM kullanımı, oyunun üstüne açılmayan pencereler, daha fazla gizlilik ve daha küçük bir saldırı yüzeyi.
-**Neyi vaat etmez:** FPS. Bu servislerin, görevlerin ya da uygulamaların kapatılmasının CS2'de FPS veya gecikme kazancı sağladığını ölçen hiçbir kaynak bulamadık. Kendi bilgisayarını **Snapshot** (aşağıda) ve bir CS2 benchmark'ı ile ölç.
+**Neyi vaat etmez:** FPS. Bu servislerden, görevlerden ya da uygulamalardan herhangi birini kapatmanın CS2'de FPS veya gecikme kazancı sağladığını ölçen bir kaynak bulamadık ([başkalarının ölçtükleri](#başkaları-ne-ölçtü)). Kendi bilgisayarını **Snapshot** (aşağıda) ve bir CS2 benchmark'ı ile ölç.
 
 | | Normal Windows 11 | Varsayılan | `-Extended` ile |
 |---|---|---|---|
@@ -63,7 +63,7 @@ Ya da ZIP'i [Releases](https://github.com/Zazzop/CS-FPS-OS/releases/latest) sayf
 > [!WARNING]
 > Apply **uygulama kaldırır ve Revert bunları geri getirmez**: OneDrive, Outlook, Posta, Yapışkan Notlar, OneNote, To Do, Kamera, Ses Kaydedici ve diğerleri. Yalnızca bu uygulamalarda duran notlar, posta hesapları ve kayıtlar kaybolabilir. Önce onları yedekle. [Diğer bedelleri](#-varsayılan-ve-extended).
 >
-> Ayrıca **yazıcın olsa bile yazdırmayı** ve Hyper-V, WSL, VMware, VirtualBox ve Docker servislerini kapatır. Revert bunları geri getirir.
+> Ayrıca **Windows aramasını kapatır: Başlat'ta yazmak ve `Win+S` hiçbir şey yapmaz**, uygulamaları Başlat menüsündeki listeden açarsın. **Yazıcın olsa bile yazdırmayı** ve Hyper-V, WSL, VMware, VirtualBox ve Docker servislerini de kapatır. Revert bunların hepsini geri getirir.
 
 **Sıra:** listeyi okumak için `P` → `YES` → **Yeniden başlat**.
 
@@ -104,14 +104,17 @@ Audit hiçbir şeyi değiştirmez. Sonucu dosyaya kaydedebilir ve iki sonucu kar
 | Alan | Varsayılan | Extended'ın eklediği | Extended'ın bedeli |
 |---|---|---|---|
 | **Servisler** | En fazla 76 servis. Çoğu yalnızca gerektiğinde başlar ve zaten çalışmıyordur: telemetri (DiagTrack), Xbox ağ servisleri, Uzak Masaüstü ve uzak kayıt defteri, WinRM, dosya paylaşım sunucusu, UPnP/SSDP, IP Helper, mobil etkin nokta, P2P, haritalar, konum, telefon, cüzdan ve aşağıdaki donanım grupları | Windows'tan en fazla 13: arama dizinleyici, SysMain, hata raporları (WER), tanılama (DPS), bağlı cihazlar, pano geçmişi, medya paneli, WSL dosya erişimi. Üreticilerden en fazla 10, yalnızca telemetri: Intel, HP, Dell, eski NVIDIA sürücüleri | Başlat, Dosya Gezgini ve Outlook'ta arama yavaşlar ya da eksik sonuç verir. CS2 veya bir sürücü çökünce rapor oluşmaz. Sorun gidericiler çalışmaz. Gece ışığı, Phone Link ve `Win+V` geçmişi gider |
-| **Kayıt defteri** | Telemetri "yalnızca gerekli" düzeyinde; reklam, öneri, arama kutusu, Recall verisi ve Game DVR yok; Oyun Modu açık; fare ivmesi kapalı; Yapışkan Tuşlar penceresi yok; etkin saatler; animasyon ve saydamlık yok | svchost birleştirme (`SvcHostSplitThresholdInKB`), Store uygulamaları arka planda çalışamaz, `SystemResponsiveness = 10`, OneDrive eşitlemesi kapalı, telefona bağlanma yok | **Servisler arasında daha az yalıtım** (biri çökünce birkaçı birden gider): Microsoft bunları [güvenilirlik ve güvenlik için](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring) ayırdı. Store uygulamalarından bildirim gelmez |
+| **Kayıt defteri** | Telemetri "yalnızca gerekli" düzeyinde; reklam, öneri, arama kutusu, Recall verisi ve Game DVR yok; Oyun Modu açık; fare ivmesi kapalı; Yapışkan Tuşlar penceresi yok; etkin saatler; animasyon ve saydamlık yok | svchost birleştirme (`SvcHostSplitThresholdInKB`), Store uygulamaları arka planda çalışamaz, `SystemResponsiveness = 10`, OneDrive eşitlemesi kapalı, telefona bağlanma ve telefondan devam etme (Resume) yok | **Servisler arasında daha az yalıtım** (biri çökünce birkaçı birden gider): Microsoft bunları [güvenilirlik ve güvenlik için](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring) ayırdı. Store uygulamalarından bildirim gelmez |
 | **Zamanlanmış görevler** | 12 görev: CEIP, geri bildirim, disk tanılama, haritalar, başlangıç istatistikleri | Hata raporu kuyruğu, OneDrive görevleri | Yukarıya bak |
 | **Başlangıç uygulamaları** | Run anahtarları ve Başlangıç klasörleri, Görev Yöneticisi'nin yaptığı şekilde kapatılır. Açık kalanlar: Steam, FACEIT, sesli sohbet, ekran kartı/ses/kulaklık/çevre birimi yazılımları, touchpad sürücüleri, OEM fan ve güç araçları, antivirüs, VPN, şifre yöneticileri, yayın araçları ve OneDrive. `-KeepStartup 'Spotify,Notion'` ile daha fazlası açık kalır | OneDrive ve Store'dan gelen başlangıç uygulamaları (Spotify, WhatsApp...) da kapanır; istisnalar aynıdır | Yalnızca sen açınca başlarlar |
 | **Ağ adaptörü** | Güç tasarrufu kapalı, RSS açık, keşif, dosya paylaşımı ve NetBIOS kapalı | Interrupt Moderation kapalı, `cs2.exe` için DSCP 46 | İndirme sırasında daha fazla CPU kullanımı. Bazı ağ cihazları [işaretli paketlerle sorun çıkarır](https://learn.microsoft.com/en-us/gaming/gdk/_content/gc/networking/overviews/qos-packet-tagging) |
 | **CS2** | Yüksek performanslı GPU | Tam ekran iyileştirmeleri kapalı | Alt-Tab yavaşlar, oyunun üstünde katman (overlay) görünmez |
-| **Uygulamalar (GERİ ALINAMAZ)** | Sana ait veri tutmayan yaklaşık 30 uygulama: Copilot, Widgets, Teams, Bing uygulamaları, Solitaire, Office merkezi, Xbox uygulaması, Haritalar, Dev Home, Geri Bildirim Merkezi, Hızlı Yardım... | OneDrive, Xbox Game Bar, Outlook, Posta, Yapışkan Notlar, OneNote, To Do, Clipchamp, Power Automate, Kamera, Saat, Ses Kaydedici, Medya Oynatıcı, Phone Link, Yardım Al | **Yalnızca bu uygulamalarda duran notlar, posta hesapları, kayıtlar ve projeler kaybolabilir**. Xbox Game Bar yokken Windows "ms-gamingoverlay" bağlantısı için uygulama sorabilir: Store'dan yeniden kur (9NZKPSTSNW4P) |
+| **Uygulamalar (GERİ ALINAMAZ)** | Sana ait veri tutmayan yaklaşık 40 uygulama: Copilot, Widgets, Teams, Bing uygulamaları, Solitaire, Office merkezi, Xbox uygulaması, Haritalar, Dev Home, Geri Bildirim Merkezi, Hızlı Yardım... | OneDrive, Xbox Game Bar, Outlook, Posta, Yapışkan Notlar, OneNote, To Do, Clipchamp, Power Automate, Kamera, Saat, Ses Kaydedici, Medya Oynatıcı, Phone Link, Yardım Al, Journal, Whiteboard, PC Manager ve birçok bilgisayarla gelen uygulamalar: Netflix, Prime Video, Disney+, Amazon, TikTok, Instagram, Facebook, LinkedIn, Candy Crush | **Yalnızca bu uygulamalarda duran notlar, posta hesapları, kayıtlar ve projeler kaybolabilir**. Xbox Game Bar yokken Windows "ms-gamingoverlay" bağlantısı için uygulama sorabilir: Store'dan yeniden kur (9NZKPSTSNW4P) |
 
-**`-Max`** ayrı bir seçenektir ve **[1] Apply** bunu da kullanır. Yazıcı kurulu olsa bile yazdırma servislerini (`-KeepPrinter` açık tutar) ve sanal makine, WSL ve konteynerlerin en fazla 19 servisini kapatır. Hypervisor, `HvHost` ve VBS kalır: FACEIT bunları ister.
+**`-Max`** ayrı bir seçenektir ve **[1] Apply** bunu da kullanır. Yazıcı kurulu olsa bile yazdırma servislerini (`-KeepPrinter` açık tutar) ve sanal makine, WSL ve konteynerlerin en fazla 19 servisini kapatır. Hypervisor, `HvHost` ve VBS kalır: FACEIT bunları ister. Ayrıca şunları kapatır:
+
+- **Arama penceresi**, Windows'un "Fully disable Search UI" ilkesiyle (`DisableSearch`). Başlat'ta yazarak arama, `Win+S` ve Ara düğmesi çalışmaz. Dosya Gezgini'nin kendi arama kutusu kalır. Bu ilke yokken arama, test makinemizde `SearchHost.exe` ile 6 WebView2 işlemini açık tutuyordu. İlkeyle hepsinin kapanıp kapanmadığı henüz ölçülmedi.
+- **Veri kullanımı sayfası** (`DusmSvc`) ve onunla birlikte tarifeli ağlardaki veri sınırı. Kendine ait bir `svchost.exe` içinde çalışır.
 
 `-Extended` ile birlikte `-KeepOneDrive` verirsen OneDrive kalır. Masaüstü, Belgeler ya da Resimler klasörün OneDrive'a yedekleniyorsa zaten kaldırılmaz.
 Otomatik uygulama kurulumunu engelleyen ilkeler (`CloudContent`) yalnızca Enterprise ve Education sürümlerinde işler; Home ve Pro'da işi kullanıcıya özel değerler yapar.
@@ -243,6 +246,19 @@ FACEIT AC bunların çoğunu denetler, kalanı da Windows'a gerekir.
 | Process Lasso, CPU affinity | CS2 iş parçacıklarını kendisi yerleştirir. Bir CS2 geliştiricisi [bu programı kullanmamalarını istedi](https://cybersport.metaratings.ru/news/razrabotchik-cs2-prosit-igrokov-ne-ispolzovat-programmu-process-lasso-386276/) |
 | "FPS için" VBS/HVCI kapatmak | Bulduğumuz iki 2026 CS2 testinde ortalama FPS'te yaklaşık %2-3; karşılığında daha az güvenlik, ayrıca FACEIT oynatmayabilir |
 
+### Başkaları ne ölçtü
+
+Arka plan programları ve CS2 hakkında bulduklarımız. Hepsi tek kişilerin küçük testleri, hiçbirini biz tekrarlamadık.
+
+| Program | Sonuç | Ne yapmalı |
+|---|---|---|
+| **Discord** | Kapalıyken [%1 low %3-6 daha yüksek, ortalama FPS aynı](https://gamer.origo.hu/2026/02/16/ennyi-fps-t-buksz-ha-cs2-kozben-fut-a-discord/). Ayar aracı satan biri, ayarlanmamış Discord ile [ortalama FPS'in %16 düştüğünü](https://x.com/SynezOS/status/2118830592200491413) söylüyor, buna temkinli yaklaş | Ölçümle desteklenen en iyi aday. Dereceli maçta kapat ya da katmanını (overlay) ve donanım hızlandırmasını kapat. CS-FPS-OS ona dokunmaz: birçok oyuncuya lazım |
+| **Tamamen temizlenmiş Windows** | [Normal Windows 147 işlem, %1 low 274,9 FPS; AtlasOS 96 ve 320,9; FSOS-X 90 ve 304,5](https://x.com/ThourCS2/status/2081016131889070318). Ortalama FPS'i en düşük olan ise AtlasOS | Az işlem %1 low değerine yarayabilir, ama bu sürümler işlemlerden çok daha fazlasını değiştirir. En az işlemi olan kazanmadı |
+| **Rastgele servis kapatmak** | [Windows'u temizledi, CS2'deki takılmayı düzeltmedi](https://github.com/Danil1ch/Windows-11-CS2-Optimization-Research) | FPS için değil, sade bir bilgisayar için yap |
+| **İkinci monitörde tarayıcı, Discord gibi Chromium pencereleri** | Yenileme hızı farklı iki monitörde [sert donmalar](https://github.com/Danil1ch/Windows-11-CS2-Optimization-Research) | Oynarken kapat ya da simge durumuna küçült |
+| **NVIDIA Instant Replay** | [Yükünü azaltmak işe yaradı](https://github.com/Danil1ch/Windows-11-CS2-Optimization-Research): daha kısa kayıt, daha düşük bit hızı | Kullanmıyorsan kapat |
+| **RGB yazılımı** | SignalRGB: [bir oyunda %0,2 low düştü, başka birinde fark yok](https://tech.yahoo.com/gaming/articles/microstutter-games-rgb-software-might-160017246.html). CS2'de denenmedi | Mümkünse ışık ayarını cihaza kaydet, sonra programı kapat |
+
 ## 🧹 Temizlik
 
 `scripts\Clean.ps1` bir günden eski geçici dosyaları siler ve DNS önbelleğini boşaltır. Apply'ın parçası değildir; `-Preview` ne kadar yer açılacağını gösterir.
@@ -300,7 +316,7 @@ Restore her yedeği kullanmadan önce denetler; ayrıntı için [Güvenlik](#-g�
 | `scripts\Audit.ps1 -Connection` | Gecikme nereden geliyor? |
 | `scripts\All.ps1 [-Extended] [-Max] [-KeepWifi] [-KeepBluetooth] [-KeepPrinter] [-KeepOneDrive] [-KeepStartup <adlar>] [-DefenderExclusion] [-Hags] [-SkipApps] [-Preview]` | Tüm adımlar |
 | `scripts\Services.ps1 [-Extended] [-Max] [-KeepWifi] [-KeepBluetooth] [-KeepPrinter]` | Servisler |
-| `scripts\Tweaks.ps1 [-Extended] [-KeepOneDrive]` | Kayıt defteri ayarları |
+| `scripts\Tweaks.ps1 [-Extended] [-Max] [-KeepOneDrive]` | Kayıt defteri ayarları |
 | `scripts\Tasks.ps1 [-Extended] [-KeepOneDrive] [-KeepStartup <adlar>]` | Zamanlanmış görevler + başlangıç uygulamaları |
 | `scripts\Network.ps1 [-Extended]` | Ağ adaptörleri |
 | `scripts\CS2.ps1 [-Extended] [-DefenderExclusion]` | cs2.exe; isteğe bağlı Defender istisnası |

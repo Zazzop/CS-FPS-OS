@@ -475,6 +475,7 @@ function Step-Tweaks($P, $O) {
     Write-Step 'System tweaks: telemetry, suggestions, Search box, Game Bar recording, mouse, active hours, looks'
     $values = @($P.Registry)
     if (Test-CsOption $O 'Extended') { $values += $P.Extended.Registry }
+    if (Test-CsOption $O 'Max') { $values += $P.Max.Registry }
     if (Test-CsActiveHoursFree $P) { $values += $P.ActiveHours }
     $keepOneDrive = Test-CsKeepOneDrive $O
     foreach ($r in $values) {
@@ -851,7 +852,7 @@ function Invoke-CsRun {
 function Get-CsRestoreAllowList($P) {
     $x = $P.Extended; $old = $P.Retired
     @{
-        Values        = @(@($P.Registry) + $P.ActiveHours + $x.Registry + $P.Gpu.Settings | ForEach-Object { "$($_.Path)|$($_.Name)" }) + $old.Registry +
+        Values        = @(@($P.Registry) + $P.ActiveHours + $x.Registry + $P.Max.Registry + $P.Gpu.Settings | ForEach-Object { "$($_.Path)|$($_.Name)" }) + $old.Registry +
                         'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\QoS|Do not use NLA'
         StartupKeys   = @(Get-CsRunKeys | ForEach-Object { $_.Approved }) + @(Get-CsStartupFolders | ForEach-Object { $_.Approved })
         Cs2Keys       = @($script:LayersKey, $script:GpuPrefKey)

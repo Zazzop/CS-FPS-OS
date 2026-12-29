@@ -8,7 +8,7 @@ BeforeAll {
     $older = Import-PowerShellDataFile (Join-Path $root 'tests\fixtures\older-versions.psd1')
     $x = $cfg.Extended
     $groups = @($cfg.Groups) + $x.Groups
-    $registry = @($cfg.Registry) + $cfg.ActiveHours + $x.Registry
+    $registry = @($cfg.Registry) + $cfg.ActiveHours + $x.Registry + $cfg.Max.Registry
     # Default, Extended and Max together: everything a run can disable.
     $disabled = @($cfg.Services) + $cfg.UserServices + $x.Services + $x.UserServices + $cfg.Max.Services + @($groups | ForEach-Object { $_.Services; $_.UserServices })
 }
@@ -83,6 +83,7 @@ Describe 'Default, Extended and Retired' {
     }
     It 'has no entry in both the default and the Extended set' {
         $cfg.Appx | Where-Object { ($x.Appx + $x.AppxGameBar) -contains $_ } | Should -BeNullOrEmpty
+        $cfg.Appx + $x.Appx + $x.AppxGameBar | Group-Object | Where-Object Count -gt 1 | Should -BeNullOrEmpty
         $cfg.Tasks | Where-Object { $x.Tasks -contains $_ } | Should -BeNullOrEmpty
         ($registry | ForEach-Object { "$($_.Path)|$($_.Name)" } | Group-Object | Where-Object Count -gt 1) | Should -BeNullOrEmpty
     }
@@ -100,7 +101,7 @@ Describe 'Default, Extended and Retired' {
         $cfg.NicProperties.Keys | Should -Not -Contain '*InterruptModeration'
     }
     It 'keeps apps that can hold your data, and Game Bar, out of the default list' {
-        foreach ($a in 'Microsoft.MicrosoftStickyNotes', 'Microsoft.OutlookForWindows', 'Clipchamp.Clipchamp', 'Microsoft.WindowsCamera', 'Microsoft.XboxGamingOverlay', 'Microsoft.XboxIdentityProvider') { $cfg.Appx | Should -Not -Contain $a }
+        foreach ($a in 'Microsoft.MicrosoftStickyNotes', 'Microsoft.OutlookForWindows', 'Clipchamp.Clipchamp', 'Microsoft.WindowsCamera', 'Microsoft.XboxGamingOverlay', 'Microsoft.XboxIdentityProvider', 'Microsoft.MicrosoftJournal', 'Microsoft.Whiteboard') { $cfg.Appx | Should -Not -Contain $a }
     }
     It 'switches printing and virtual machines off with -Max only, keeps the hypervisor, and Restore accepts it' {
         foreach ($s in 'HvHost', 'vmcompute') { $cfg.Protected | Should -Contain $s; $disabled | Should -Not -Contain $s }
@@ -118,6 +119,22 @@ Describe 'Default, Extended and Retired' {
             $allow = Get-CsRestoreAllowList $p
             foreach ($n in $p.Max.Services) { Test-CsRestoreEntry 'Services' ([pscustomobject]@{ Name = $n; Start = 2 }) $allow $p | Should -BeTrue -Because $n }
         }
+    }
+    It 'switches the whole Search window off with -Max only, and Restore accepts it' {
+        InModuleScope CSFPSOS {
+            Mock Test-CsHardware { $false }
+            Mock Get-CsRegValue { }
+            Mock Test-CsActiveHoursFree { $false }
+            Mock Get-WindowsOptionalFeature { }
+            Mock New-CsRegChange { "$Path|$Name=$Value" }
+            $p = Get-CsProfile
+            $search = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search|DisableSearch=1'
+            @(Step-Tweaks $p @{ Extended = $true } 6>$null) | Should -Not -Contain $search
+            @(Step-Tweaks $p @{ Extended = $true; Max = $true } 6>$null) | Should -Contain $search
+            $allow = Get-CsRestoreAllowList $p
+            foreach ($r in $p.Max.Registry) { Test-CsRestoreRegistry ([pscustomobject]@{ Path = $r.Path; Name = $r.Name; Existed = $false; Kind = $null; Value = $null }) $allow | Should -BeTrue -Because $r.Name }
+        }
+        (Get-Command (Join-Path $root 'scripts\Tweaks.ps1')).Parameters.Keys | Should -Contain 'Max'
     }
     It 'every step script has -Extended and -Preview' {
         foreach ($s in 'All', 'Services', 'Tweaks', 'Tasks', 'Network', 'CS2', 'Apps') {
