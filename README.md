@@ -39,7 +39,7 @@
 PowerShell, **as administrator**:
 
 ```powershell
-$v='v1.4.0'; $sha='D0769C3112518468E05E2CDC4B7B72D228247834762C8D32B0F7586DF526C789'; $z="$env:TEMP\CS-FPS-OS-$v.zip"; $d="$env:TEMP\CS-FPS-OS-$v"
+$v='v1.5.0'; $sha='BC868BBF3F8882E4AE053F064F5651DE710C5495AB4DAE66DDB484A20A0FDFEF'; $z="$env:TEMP\CS-FPS-OS-$v.zip"; $d="$env:TEMP\CS-FPS-OS-$v"
 iwr "https://github.com/Zazzop/CS-FPS-OS/releases/download/$v/CS-FPS-OS-$v.zip" -OutFile $z -UseBasicParsing
 if ((Get-FileHash $z -Algorithm SHA256).Hash -ne $sha) { Remove-Item $z; throw 'SHA-256 mismatch: download not trusted' }
 Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS-OS.ps1"
