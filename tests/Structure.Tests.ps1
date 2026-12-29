@@ -70,7 +70,7 @@ Describe 'Menu' {
         $menu[0].Args.Max | Should -BeTrue
     }
     It 'names no menu key that is gone' {
-        $text = (Get-ChildItem $root -Recurse -File -Include *.ps1, *.psm1, *.psd1, README*.md, SECURITY.md -Exclude *.Tests.ps1 | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n"
+        $text = (Get-ChildItem $root -Recurse -File -Include *.ps1, *.psm1, *.psd1, README*.md, DETAILS*.md, SECURITY.md -Exclude *.Tests.ps1 | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n"
         [regex]::Matches($text, '(\*\*|`)\[(?![12]\])[A-Z0-9]\]|\[(?![12]\])[A-Z0-9]\] in the menu') | ForEach-Object Value | Should -BeNullOrEmpty
     }
     It 'has a unique key per entry, and leaves Q for Quit' {

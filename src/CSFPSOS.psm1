@@ -663,7 +663,7 @@ function Step-CS2($P, $O) {
     # Opt-in only: an exclusion on a user-writable folder (Steam libraries are) is a place where
     # malware can hide from Defender. The gain is limited to load times.
     if (-not (Test-CsOption $O 'DefenderExclusion')) {
-        Write-Skip 'Defender exclusion: off by default (use -DefenderExclusion, see README "Security")'
+        Write-Skip 'Defender exclusion: off by default (use -DefenderExclusion, see SECURITY.md)'
         return
     }
     Write-Step 'Defender exclusions (Defender stays on)'
@@ -1043,7 +1043,7 @@ function Restore-CsBackup([string]$File, $Backup, $Allow, $P, $Only) {
         if ($apps.Count) { Write-Bad ('Removed apps are not restored. Reinstall the ones you want from Microsoft Store: ' + ($apps -join ', ')) }
         # The very first version also switched the power plan and hibernation. Nothing here touches those any more.
         if ($Backup.PSObject.Properties['PowerPlan'] -and $Backup.PowerPlan) { Write-Bad "This old backup is from a version that also changed the power plan. Your plan was $($Backup.PowerPlan): pick it again in the Windows power settings." }
-        if ($Backup.PSObject.Properties['Hibernate'] -and $Backup.Hibernate) { Write-Bad 'It also switched hibernation off, and Restore does not switch it on again: the README has the command.' }
+        if ($Backup.PSObject.Properties['Hibernate'] -and $Backup.Hibernate) { Write-Bad 'It also switched hibernation off, and Restore does not switch it on again: docs\DETAILS.md has the command.' }
     }
     [pscustomobject]@{ File = $File; Backup = $Backup; Left = $left; Done = $done }
 }

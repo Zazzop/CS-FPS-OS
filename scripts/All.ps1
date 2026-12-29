@@ -2,7 +2,7 @@
 <# Runs every step: Services, Tweaks, Tasks, Network, CS2, Gpu (report only unless -Hags), then Apps. -Preview shows the whole plan without changing anything.
    -Max also switches off printing (even with a printer, unless -KeepPrinter) and the services of virtual machines, WSL, Docker and the data usage page,
    and the Search window: typing in Start and Win+S do nothing.
-   -Extended adds the unproven or feature-costing changes (see README "Default and Extended"). -KeepStartup 'Spotify,Notion' keeps those startup apps.
+   -Extended adds the unproven or feature-costing changes (see docs\DETAILS.md). -KeepStartup 'Spotify,Notion' keeps those startup apps.
    Exit code 1 means that a change failed. #>
 [CmdletBinding()]
 param([switch]$Extended, [switch]$Max, [switch]$KeepPrinter, [switch]$KeepBluetooth, [switch]$KeepWifi, [switch]$KeepOneDrive, [string[]]$KeepStartup, [switch]$DefenderExclusion, [switch]$Hags, [switch]$SkipApps, [switch]$Preview)

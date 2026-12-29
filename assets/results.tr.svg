@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-label="İşlem 118-123 yerine 81-87, svchost 66 yerine 33, RAM 2,2 yerine 1,8 GB">
+  <style>
+    text{font-family:"Segoe UI",system-ui,sans-serif;fill:#e6edf3}
+    .dim{fill:#9da7b3}
+    .bar{animation:grow 1.1s cubic-bezier(.2,.8,.2,1) both}
+    .after{animation:shrink 1.6s cubic-bezier(.4,0,.2,1) .9s both}
+    .late{animation:show .5s ease-out 2.3s both}
+    @keyframes grow{from{transform:scaleX(0)}}
+    @keyframes shrink{from{transform:scaleX(var(--from))}}
+    @keyframes show{from{opacity:0}}
+    @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+  </style>
+  <rect width="1200" height="470" rx="14" fill="#0b0d10"/>
+  <text x="40" y="52" font-size="26" font-weight="600">Apply öncesi ve sonrası</text>
+  <rect x="40" y="73" width="14" height="14" rx="3" fill="#7d8590"/><text x="62" y="86" font-size="17" class="dim">Temiz Windows 11</text>
+  <rect x="230" y="73" width="14" height="14" rx="3" fill="#d08700"/><text x="252" y="86" font-size="17" class="dim">Apply + yeniden başlatma sonrası</text>
+  <text x="40" y="158" font-size="21">İşlem sayısı</text>
+  <g transform="translate(250 122)"><path class="bar" d="M0 0H636a4 4 0 0 1 4 4V20a4 4 0 0 1-4 4H0Z" fill="#7d8590"/></g>
+  <text x="902" y="140" font-size="18" class="dim">118–123</text>
+  <g transform="translate(250 148)"><path class="after" style="--from:1.435" d="M0 0H442a4 4 0 0 1 4 4V20a4 4 0 0 1-4 4H0Z" fill="#d08700"/></g>
+  <text class="late" x="708" y="167" font-size="20" font-weight="600">81–87</text>
+  <text class="late" x="1160" y="160" font-size="36" font-weight="700" text-anchor="end">−%30</text>
+  <text x="40" y="266" font-size="21">svchost.exe</text>
+  <g transform="translate(250 230)"><path class="bar" d="M0 0H636a4 4 0 0 1 4 4V20a4 4 0 0 1-4 4H0Z" fill="#7d8590"/></g>
+  <text x="902" y="248" font-size="18" class="dim">66</text>
+  <g transform="translate(250 256)"><path class="after" style="--from:2.000" d="M0 0H316a4 4 0 0 1 4 4V20a4 4 0 0 1-4 4H0Z" fill="#d08700"/></g>
+  <text class="late" x="582" y="275" font-size="20" font-weight="600">33</text>
+  <text class="late" x="1160" y="268" font-size="36" font-weight="700" text-anchor="end">−%50</text>
+  <text x="40" y="374" font-size="21">Kullanılan RAM</text>
+  <g transform="translate(250 338)"><path class="bar" d="M0 0H636a4 4 0 0 1 4 4V20a4 4 0 0 1-4 4H0Z" fill="#7d8590"/></g>
+  <text x="902" y="356" font-size="18" class="dim">2,2 GB</text>
+  <g transform="translate(250 364)"><path class="after" style="--from:1.222" d="M0 0H520a4 4 0 0 1 4 4V20a4 4 0 0 1-4 4H0Z" fill="#d08700"/></g>
+  <text class="late" x="786" y="383" font-size="20" font-weight="600">1,8 GB</text>
+  <text class="late" x="1160" y="376" font-size="36" font-weight="700" text-anchor="end">−%18</text>
+  <text x="40" y="450" font-size="15" class="dim">v1.4.0 ile, boşta, temiz bir Windows 11 26H2 sanal makinesinde ölçüldü (tek kurulum). Senin sayıların farklı olur. FPS ölçümü değildir.</text>
+</svg>

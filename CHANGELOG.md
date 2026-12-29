@@ -13,8 +13,8 @@
 ### Added
 - Extended: Resume (continuing from a phone) off.
 - Apps step, not undoable. Default: Widgets runtime, AI Hub, 3D Builder, Sway, Network Speed Test and four old Bing apps. Extended: Microsoft 365 companions, Windows 365, Journal, Whiteboard, PC Manager, and preinstalled apps such as Netflix, Prime Video, Disney+, Amazon, TikTok, Instagram, Facebook, LinkedIn and Candy Crush.
-- README: what other people measured about background programs and CS2.
-- README: process counts measured on a clean Windows 11 26H2 virtual machine.
+- Shorter README with an animated before/after chart. Everything else moved to `docs/DETAILS.md`, with what other people measured about background programs and CS2.
+- Process counts measured on a clean Windows 11 26H2 virtual machine.
 - A test that every Windows command is called only with parameters it has.
 
 ## 1.4.0 (2026-12-29)

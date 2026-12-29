@@ -6,7 +6,7 @@
     Right-click > Run with PowerShell, or:
         powershell -ExecutionPolicy Bypass -File .\CS-FPS-OS.ps1
     The menu asks for administrator rights once, then stays open until you quit.
-    Single steps, Audit, Clean and other options: run the scripts in .\scripts (see README).
+    Single steps, Audit, Clean and other options: run the scripts in .\scripts (see docs\DETAILS.md).
 #>
 
 $ErrorActionPreference = 'Continue'
@@ -35,7 +35,7 @@ $menu = @(
     @{ Key = '2'; Script = 'Restore'; Text = 'Revert   undo everything CS-FPS-OS changed (except removed apps)'; Confirm = 'Y' }
 )
 
-# What Apply does, and what it costs. Same content as the README.
+# What Apply does, and what it costs. Details: docs\DETAILS.md.
 $applyCosts = @(
     'Services, scheduled tasks, startup apps (Store apps too) and vendor telemetry are switched off'
     'svchost grouping:         fewer processes, less isolation between Windows services'
