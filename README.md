@@ -28,10 +28,11 @@ Stripped builds such as AtlasOS, ReviOS and Tiny11 fail FACEIT with *"missing se
 | | Stock Windows 11 | Default | With `-Extended` |
 |---|---|---|---|
 | `svchost.exe`, one Windows 11 test laptop | 87 | about 76 (calculated) | about 41 after a restart (calculated) |
-| All processes at idle | often 130 or more | not measured | not measured |
+| All processes at idle, clean Windows 11 26H2 virtual machine | 118-123 | not measured | **81-87** with **[1] Apply** (measured) |
+| `svchost.exe`, same machine | 66 | not measured | **33** (measured) |
 | FACEIT AC | works | **works** | **works** |
 
-*There is no fixed number to reach. Most of the drop comes from svchost grouping, which is part of **[1] Apply** (`-Extended`). GPU, audio, Steam, FACEIT and peripheral software adds its own processes, and CS-FPS-OS does not remove those. Older versions of this page promised 35-45 processes in total: that was never measured, and it leaned on [Microsoft's numbers for Windows 10 1703](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring). **Audit** shows what your count is made of. A lower number is tidier, it is not a faster game.*
+*Measured once with v1.4.0, about 9 minutes after a restart, 5 samples each; about 6 of these processes belong to the virtual machine software and the measurement itself. After **[2] Revert** it was 115-118 again. There is no fixed number to reach. Most of the drop comes from svchost grouping, which is part of **[1] Apply** (`-Extended`). GPU, audio, Steam, FACEIT and peripheral software adds its own processes, and CS-FPS-OS does not remove those. Older versions of this page promised 35-45 processes in total: that was never measured, and it leaned on [Microsoft's numbers for Windows 10 1703](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring). **Audit** shows what your count is made of. A lower number is tidier, it is not a faster game.*
 
 ## ⚡ Install
 

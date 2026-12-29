@@ -357,6 +357,13 @@ function Set-CsServiceStartValue([string]$Name, [int]$Start) {
     }
 }
 
+# "Allow the computer to turn off this device". The cmdlet has no parameter for it: it is written through the object.
+function Set-CsAdapterTurnOff([string]$Adapter, [string]$Value) {
+    $pm = Get-NetAdapterPowerManagement -Name $Adapter -ErrorAction Stop
+    $pm.AllowComputerToTurnOffDevice = $Value
+    Set-NetAdapterPowerManagement -InputObject $pm -NoRestart -ErrorAction Stop
+}
+
 # Makes one change. Either all of it happens or it throws and the PC is as before.
 function Invoke-CsChange($Change) {
     $e = $Change.Entry
@@ -372,7 +379,7 @@ function Invoke-CsChange($Change) {
         'Tasks'       { Disable-ScheduledTask -TaskPath $e.Path -TaskName $e.Name -ErrorAction Stop }
         'Defender'    { Add-MpPreference -ExclusionPath $e.Value -ErrorAction Stop }
         'NicProps'    { Set-NetAdapterAdvancedProperty -Name $e.Adapter -RegistryKeyword $e.Keyword -RegistryValue $Change.New -NoRestart -ErrorAction Stop }
-        'NicPower'    { Set-NetAdapterPowerManagement -Name $e.Adapter -AllowComputerToTurnOffDevice Disabled -NoRestart -ErrorAction Stop }
+        'NicPower'    { Set-CsAdapterTurnOff $e.Adapter 'Disabled' }
         'NicBindings' { Disable-NetAdapterBinding -Name $e.Adapter -ComponentID $e.ComponentID -ErrorAction Stop }
         'QosPolicies' { New-NetQosPolicy -Name $e -AppPathNameMatchCondition 'cs2.exe' -IPProtocolMatchCondition Both -DSCPAction $Change.New -NetworkProfile All -ErrorAction Stop }
         'Features'    { Disable-WindowsOptionalFeature -Online -FeatureName $e -NoRestart -ErrorAction Stop }
@@ -728,16 +735,17 @@ function Invoke-CsApps($State, $P, $O) {
         if (-not ($pkgs.Count + $pps.Count)) { continue }
         if ($script:Preview) { Write-Ok "remove $name"; $result.Done++; continue }
         $hit = $false
+        # The copy for new users first: removing the app for all users takes that copy along, and then there is nothing left to remove.
+        foreach ($pp in $pps) {
+            try { Remove-AppxProvisionedPackage -Online -PackageName $pp.PackageName -ErrorAction Stop | Out-Null; $hit = $true }
+            catch { $result.Failed++; Write-Bad "$name (copy for new users): $(Get-CsErrorText $_)" }
+        }
         foreach ($pkg in $pkgs) {
             try { Remove-AppxPackage -Package $pkg.PackageFullName -AllUsers -ErrorAction Stop; $hit = $true }
             catch {
                 try { Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction Stop; $hit = $true; Write-Bad "$name : removed for this account only" }
                 catch { $result.Failed++; Write-Bad "$name : $(Get-CsErrorText $_)" }
             }
-        }
-        foreach ($pp in $pps) {
-            try { Remove-AppxProvisionedPackage -Online -PackageName $pp.PackageName -ErrorAction Stop | Out-Null; $hit = $true }
-            catch { $result.Failed++; Write-Bad "$name (copy for new users): $(Get-CsErrorText $_)" }
         }
         if ($hit) { [void]$State.AppxRemoved.Add($name); $result.Done++; Write-Ok "removed $name" }
     }
@@ -970,7 +978,7 @@ function Restore-CsEntry([string]$List, $Entry) {
                 Set-NetAdapterAdvancedProperty -Name $adapter.Name -RegistryKeyword $Entry.Keyword -RegistryValue "$($Entry.Value)" -NoRestart -ErrorAction Stop
             }
         }
-        'NicPower' { Set-NetAdapterPowerManagement -Name $adapter.Name -AllowComputerToTurnOffDevice Enabled -NoRestart -ErrorAction Stop }
+        'NicPower' { Set-CsAdapterTurnOff $adapter.Name 'Enabled' }
         'NicBindings' { Enable-NetAdapterBinding -Name $adapter.Name -ComponentID $Entry.ComponentID -ErrorAction Stop }
         'QosPolicies' { if (Get-NetQosPolicy -Name $Entry -ErrorAction SilentlyContinue) { Remove-NetQosPolicy -Name $Entry -Confirm:$false -ErrorAction Stop } }
         'Features' { Enable-WindowsOptionalFeature -Online -FeatureName $Entry -NoRestart -ErrorAction Stop | Out-Null }

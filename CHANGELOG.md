@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- "Allow the computer to turn off this device" was never switched off: the command was called with a parameter it does not have, so the Network step reported a failure on every PC with that setting.
+- Removing apps printed an error for almost every app ("copy for new users"), although all of them were removed.
+
+### Added
+- README: process counts measured on a clean Windows 11 26H2 virtual machine.
+- A test that every Windows command is called only with parameters it has.
+
 ## 1.4.0 (2026-12-29)
 
 ### Changed

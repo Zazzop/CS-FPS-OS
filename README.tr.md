@@ -28,10 +28,11 @@ Bu yüzden *"missing security updates"*, TPM ya da HVCI hatası vermez.
 | | Normal Windows 11 | Varsayılan | `-Extended` ile |
 |---|---|---|---|
 | `svchost.exe`, Windows 11 yüklü bir test laptopu | 87 | yaklaşık 76 (hesap) | yeniden başlatınca yaklaşık 41 (hesap) |
-| Boştaki tüm işlemler | çoğu zaman 130 ve üzeri | ölçülmedi | ölçülmedi |
+| Boştaki tüm işlemler, temiz Windows 11 26H2 sanal makinesi | 118-123 | ölçülmedi | **[1] Apply** ile **81-87** (ölçüldü) |
+| `svchost.exe`, aynı makine | 66 | ölçülmedi | **33** (ölçüldü) |
 | FACEIT AC | çalışır | **çalışır** | **çalışır** |
 
-*Ulaşılması gereken sabit bir sayı yok. Düşüşün çoğu svchost birleştirmeden gelir; o da **[1] Apply** (`-Extended`) içindedir. Ekran kartı, ses, Steam, FACEIT ve fare/klavye yazılımları kendi işlemlerini ekler, CS-FPS-OS bunları kaldırmaz. Bu sayfanın eski hâli toplam 35-45 işlem diyordu: bu hiç ölçülmemişti ve [Microsoft'un Windows 10 1703 sayılarına](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring) dayanıyordu. Senin sayının nelerden oluştuğunu **Audit** gösterir. Daha küçük bir sayı daha derli toplu bir sistem demektir, daha hızlı bir oyun demek değildir.*
+*v1.4.0 ile bir kez, yeniden başlattıktan yaklaşık 9 dakika sonra, beşer örnekle ölçüldü; bu işlemlerin 6 kadarı sanal makine yazılımına ve ölçümün kendisine ait. **[2] Revert** sonrası sayı yeniden 115-118 oldu. Ulaşılması gereken sabit bir sayı yok. Düşüşün çoğu svchost birleştirmeden gelir; o da **[1] Apply** (`-Extended`) içindedir. Ekran kartı, ses, Steam, FACEIT ve fare/klavye yazılımları kendi işlemlerini ekler, CS-FPS-OS bunları kaldırmaz. Bu sayfanın eski hâli toplam 35-45 işlem diyordu: bu hiç ölçülmemişti ve [Microsoft'un Windows 10 1703 sayılarına](https://learn.microsoft.com/windows/application-management/svchost-service-refactoring) dayanıyordu. Senin sayının nelerden oluştuğunu **Audit** gösterir. Daha küçük bir sayı daha derli toplu bir sistem demektir, daha hızlı bir oyun demek değildir.*
 
 ## ⚡ Kurulum
 
