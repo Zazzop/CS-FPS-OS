@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.5.0 (2026-12-29)
+
+### Fixed
+- "Allow the computer to turn off this device" was never switched off: the command was called with a parameter it does not have, so the Network step reported a failure on every PC with that setting.
+- Removing apps printed an error for almost every app ("copy for new users"), although all of them were removed.
+
+### Added: `-Max`, used by [1] Apply
+- **The Search window is off**, with the Windows policy "Fully disable Search UI": typing in Start and Win+S do nothing. Open apps from the Start menu list. Not yet measured how many processes this saves.
+- The data usage service (`DusmSvc`) is off: no data usage page and no data limits.
+
+### Added
+- Extended: Resume (continuing from a phone) off.
+- Apps step, not undoable. Default: Widgets runtime, AI Hub, 3D Builder, Sway, Network Speed Test and four old Bing apps. Extended: Microsoft 365 companions, Windows 365, Journal, Whiteboard, PC Manager, and preinstalled apps such as Netflix, Prime Video, Disney+, Amazon, TikTok, Instagram, Facebook, LinkedIn and Candy Crush.
+- Shorter README with an animated before/after chart. Everything else moved to `docs/DETAILS.md`, with what other people measured about background programs and CS2.
+- Process counts measured on a clean Windows 11 26H2 virtual machine.
+- A test that every Windows command is called only with parameters it has.
+
 ## 1.4.0 (2026-12-29)
 
 ### Changed

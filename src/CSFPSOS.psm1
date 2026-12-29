@@ -357,6 +357,13 @@ function Set-CsServiceStartValue([string]$Name, [int]$Start) {
     }
 }
 
+# "Allow the computer to turn off this device". The cmdlet has no parameter for it: it is written through the object.
+function Set-CsAdapterTurnOff([string]$Adapter, [string]$Value) {
+    $pm = Get-NetAdapterPowerManagement -Name $Adapter -ErrorAction Stop
+    $pm.AllowComputerToTurnOffDevice = $Value
+    Set-NetAdapterPowerManagement -InputObject $pm -NoRestart -ErrorAction Stop
+}
+
 # Makes one change. Either all of it happens or it throws and the PC is as before.
 function Invoke-CsChange($Change) {
     $e = $Change.Entry
@@ -372,7 +379,7 @@ function Invoke-CsChange($Change) {
         'Tasks'       { Disable-ScheduledTask -TaskPath $e.Path -TaskName $e.Name -ErrorAction Stop }
         'Defender'    { Add-MpPreference -ExclusionPath $e.Value -ErrorAction Stop }
         'NicProps'    { Set-NetAdapterAdvancedProperty -Name $e.Adapter -RegistryKeyword $e.Keyword -RegistryValue $Change.New -NoRestart -ErrorAction Stop }
-        'NicPower'    { Set-NetAdapterPowerManagement -Name $e.Adapter -AllowComputerToTurnOffDevice Disabled -NoRestart -ErrorAction Stop }
+        'NicPower'    { Set-CsAdapterTurnOff $e.Adapter 'Disabled' }
         'NicBindings' { Disable-NetAdapterBinding -Name $e.Adapter -ComponentID $e.ComponentID -ErrorAction Stop }
         'QosPolicies' { New-NetQosPolicy -Name $e -AppPathNameMatchCondition 'cs2.exe' -IPProtocolMatchCondition Both -DSCPAction $Change.New -NetworkProfile All -ErrorAction Stop }
         'Features'    { Disable-WindowsOptionalFeature -Online -FeatureName $e -NoRestart -ErrorAction Stop }
@@ -468,6 +475,7 @@ function Step-Tweaks($P, $O) {
     Write-Step 'System tweaks: telemetry, suggestions, Search box, Game Bar recording, mouse, active hours, looks'
     $values = @($P.Registry)
     if (Test-CsOption $O 'Extended') { $values += $P.Extended.Registry }
+    if (Test-CsOption $O 'Max') { $values += $P.Max.Registry }
     if (Test-CsActiveHoursFree $P) { $values += $P.ActiveHours }
     $keepOneDrive = Test-CsKeepOneDrive $O
     foreach ($r in $values) {
@@ -655,7 +663,7 @@ function Step-CS2($P, $O) {
     # Opt-in only: an exclusion on a user-writable folder (Steam libraries are) is a place where
     # malware can hide from Defender. The gain is limited to load times.
     if (-not (Test-CsOption $O 'DefenderExclusion')) {
-        Write-Skip 'Defender exclusion: off by default (use -DefenderExclusion, see README "Security")'
+        Write-Skip 'Defender exclusion: off by default (use -DefenderExclusion, see SECURITY.md)'
         return
     }
     Write-Step 'Defender exclusions (Defender stays on)'
@@ -728,16 +736,17 @@ function Invoke-CsApps($State, $P, $O) {
         if (-not ($pkgs.Count + $pps.Count)) { continue }
         if ($script:Preview) { Write-Ok "remove $name"; $result.Done++; continue }
         $hit = $false
+        # The copy for new users first: removing the app for all users takes that copy along, and then there is nothing left to remove.
+        foreach ($pp in $pps) {
+            try { Remove-AppxProvisionedPackage -Online -PackageName $pp.PackageName -ErrorAction Stop | Out-Null; $hit = $true }
+            catch { $result.Failed++; Write-Bad "$name (copy for new users): $(Get-CsErrorText $_)" }
+        }
         foreach ($pkg in $pkgs) {
             try { Remove-AppxPackage -Package $pkg.PackageFullName -AllUsers -ErrorAction Stop; $hit = $true }
             catch {
                 try { Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction Stop; $hit = $true; Write-Bad "$name : removed for this account only" }
                 catch { $result.Failed++; Write-Bad "$name : $(Get-CsErrorText $_)" }
             }
-        }
-        foreach ($pp in $pps) {
-            try { Remove-AppxProvisionedPackage -Online -PackageName $pp.PackageName -ErrorAction Stop | Out-Null; $hit = $true }
-            catch { $result.Failed++; Write-Bad "$name (copy for new users): $(Get-CsErrorText $_)" }
         }
         if ($hit) { [void]$State.AppxRemoved.Add($name); $result.Done++; Write-Ok "removed $name" }
     }
@@ -843,7 +852,7 @@ function Invoke-CsRun {
 function Get-CsRestoreAllowList($P) {
     $x = $P.Extended; $old = $P.Retired
     @{
-        Values        = @(@($P.Registry) + $P.ActiveHours + $x.Registry + $P.Gpu.Settings | ForEach-Object { "$($_.Path)|$($_.Name)" }) + $old.Registry +
+        Values        = @(@($P.Registry) + $P.ActiveHours + $x.Registry + $P.Max.Registry + $P.Gpu.Settings | ForEach-Object { "$($_.Path)|$($_.Name)" }) + $old.Registry +
                         'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\QoS|Do not use NLA'
         StartupKeys   = @(Get-CsRunKeys | ForEach-Object { $_.Approved }) + @(Get-CsStartupFolders | ForEach-Object { $_.Approved })
         Cs2Keys       = @($script:LayersKey, $script:GpuPrefKey)
@@ -970,7 +979,7 @@ function Restore-CsEntry([string]$List, $Entry) {
                 Set-NetAdapterAdvancedProperty -Name $adapter.Name -RegistryKeyword $Entry.Keyword -RegistryValue "$($Entry.Value)" -NoRestart -ErrorAction Stop
             }
         }
-        'NicPower' { Set-NetAdapterPowerManagement -Name $adapter.Name -AllowComputerToTurnOffDevice Enabled -NoRestart -ErrorAction Stop }
+        'NicPower' { Set-CsAdapterTurnOff $adapter.Name 'Enabled' }
         'NicBindings' { Enable-NetAdapterBinding -Name $adapter.Name -ComponentID $Entry.ComponentID -ErrorAction Stop }
         'QosPolicies' { if (Get-NetQosPolicy -Name $Entry -ErrorAction SilentlyContinue) { Remove-NetQosPolicy -Name $Entry -Confirm:$false -ErrorAction Stop } }
         'Features' { Enable-WindowsOptionalFeature -Online -FeatureName $Entry -NoRestart -ErrorAction Stop | Out-Null }
@@ -1034,7 +1043,7 @@ function Restore-CsBackup([string]$File, $Backup, $Allow, $P, $Only) {
         if ($apps.Count) { Write-Bad ('Removed apps are not restored. Reinstall the ones you want from Microsoft Store: ' + ($apps -join ', ')) }
         # The very first version also switched the power plan and hibernation. Nothing here touches those any more.
         if ($Backup.PSObject.Properties['PowerPlan'] -and $Backup.PowerPlan) { Write-Bad "This old backup is from a version that also changed the power plan. Your plan was $($Backup.PowerPlan): pick it again in the Windows power settings." }
-        if ($Backup.PSObject.Properties['Hibernate'] -and $Backup.Hibernate) { Write-Bad 'It also switched hibernation off, and Restore does not switch it on again: the README has the command.' }
+        if ($Backup.PSObject.Properties['Hibernate'] -and $Backup.Hibernate) { Write-Bad 'It also switched hibernation off, and Restore does not switch it on again: docs\DETAILS.md has the command.' }
     }
     [pscustomobject]@{ File = $File; Backup = $Backup; Left = $left; Done = $done }
 }

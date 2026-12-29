@@ -70,7 +70,7 @@ Describe 'Menu' {
         $menu[0].Args.Max | Should -BeTrue
     }
     It 'names no menu key that is gone' {
-        $text = (Get-ChildItem $root -Recurse -File -Include *.ps1, *.psm1, *.psd1, README*.md, SECURITY.md -Exclude *.Tests.ps1 | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n"
+        $text = (Get-ChildItem $root -Recurse -File -Include *.ps1, *.psm1, *.psd1, README*.md, DETAILS*.md, SECURITY.md -Exclude *.Tests.ps1 | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n"
         [regex]::Matches($text, '(\*\*|`)\[(?![12]\])[A-Z0-9]\]|\[(?![12]\])[A-Z0-9]\] in the menu') | ForEach-Object Value | Should -BeNullOrEmpty
     }
     It 'has a unique key per entry, and leaves Q for Quit' {
@@ -114,6 +114,20 @@ Describe 'Source hygiene' {
         # "if (...) { ... } -ForegroundColor X" parses, but runs "-ForegroundColor" as a command.
         $stray = (Get-Ast $Full).FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.Extent.Text.StartsWith('-') }, $true)
         @($stray | ForEach-Object { "line $($_.Extent.StartLineNumber): $($_.Extent.Text)" }) | Should -BeNullOrEmpty
+    }
+    It '<File> only uses parameters that the Windows commands have' -ForEach $files {
+        # Set-NetAdapterPowerManagement was called with a parameter it does not have: that failed on every PC, never in a test.
+        $wrong = foreach ($c in (Get-Ast $Full).FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+            $name = $c.GetCommandName()
+            if ($name -notmatch '^[A-Z][a-z]+-(Net|Scheduled|Appx|MpPref|Cim|Windows|Computer|Pnp|Item|Acl)') { continue }
+            $command = Get-Command $name -ErrorAction SilentlyContinue
+            if (-not $command -or -not $command.Parameters) { continue }
+            foreach ($q in $c.CommandElements | Where-Object { $_ -is [System.Management.Automation.Language.CommandParameterAst] }) {
+                $known = @($command.Parameters.Values | Where-Object { $_.Name -like "$($q.ParameterName)*" -or $_.Aliases -contains $q.ParameterName })
+                if (-not $known.Count) { "line $($q.Extent.StartLineNumber): $name -$($q.ParameterName)" }
+            }
+        }
+        $wrong | Should -BeNullOrEmpty
     }
     It 'ships no .bat or .cmd file' {
         Get-ChildItem $root | Where-Object Name -NotIn '.git', '.claude' | Get-ChildItem -Recurse -File | Where-Object Extension -In '.bat', '.cmd' | Should -BeNullOrEmpty

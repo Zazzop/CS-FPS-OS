@@ -26,7 +26,7 @@ $groups = @($cfg.Groups) + $x.Groups
 $defaultServices = @($cfg.Services) + $cfg.UserServices + @($cfg.Groups | ForEach-Object { $_.Services; $_.UserServices })
 $otherServices = @($x.Services) + $x.UserServices + @($x.Groups | ForEach-Object { $_.Services; $_.UserServices }) + $cfg.Max.Services + $cfg.Retired.Services
 $defaultValues = @(@($cfg.Registry) + $cfg.ActiveHours | ForEach-Object { "$($_.Path)|$($_.Name)" })
-$otherValues = @($x.Registry | ForEach-Object { "$($_.Path)|$($_.Name)" }) + $cfg.Retired.Registry + 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\QoS|Do not use NLA' +
+$otherValues = @(@($x.Registry) + $cfg.Max.Registry | ForEach-Object { "$($_.Path)|$($_.Name)" }) + $cfg.Retired.Registry + 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\QoS|Do not use NLA' +
     @($cfg.Gpu.Settings | ForEach-Object { "$($_.Path)|$($_.Name)" })
 
 function Set-Value([string]$Path, [string]$Name, [string]$Kind, $Value) {
