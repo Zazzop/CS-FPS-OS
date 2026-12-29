@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 (2026-12-29)
 
 ### Fixed
 - "Allow the computer to turn off this device" was never switched off: the command was called with a parameter it does not have, so the Network step reported a failure on every PC with that setting.
