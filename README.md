@@ -58,7 +58,7 @@ Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS
 >
 > **These stop working until you Revert:** 🔍 Windows Search (typing in Start) · 🖨️ printing · 💻 virtual machines, WSL, Docker · 🌙 Night light · 📋 `Win+V` history · 📱 Phone Link · 🖥️ Remote Desktop and file sharing
 >
-> **Versions after v1.5.0 also switch the UAC prompt off:** programs get administrator rights without asking you, malware included. Revert brings it back.
+> **The UAC prompt is switched off:** programs get administrator rights without asking you, malware included. Revert brings it back.
 
 ## 📚 More
 
