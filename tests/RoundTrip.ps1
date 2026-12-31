@@ -250,6 +250,18 @@ $rest = Get-Content $file -Raw | ConvertFrom-Json
 Assert ($r.Left -eq 1 -and @($rest.Registry).Count -eq 1 -and $rest.User -eq $other.User) 'the setting of the other account waits in the backup'
 Remove-Item $file
 
+Write-Host "`n######## 8. Background programs: only what was chosen" -ForegroundColor Cyan
+$demo = 'HKLM:\SYSTEM\CurrentControlSet\Services\CsFpsOsDemo'
+New-Service -Name 'CsFpsOsDemo' -DisplayName 'CsFpsOs Demo' -BinaryPathName '"C:\CsFpsOsDemo\demo.exe" --service' -StartupType Automatic | Out-Null
+$r = Invoke-CsRun -Steps Background -Options @{ Off = @('CsFpsOsDemo', 'CsFpsOsTest', 'WinDefend', 'Schedule') }
+Assert ($r.Changed -eq 2 -and $r.Failed -eq 0) 'the demo service and the startup app are off, nothing else'
+Assert ((Get-Value $demo 'Start') -eq 'DWord:4') 'the service is disabled'
+Assert ((Get-Value 'HKLM:\SYSTEM\CurrentControlSet\Services\WinDefend' 'Start') -eq $defenderStart) 'Defender is untouched'
+$r = Invoke-AsUser { Invoke-CsRestore }
+Assert ($r.Left -eq 0 -and (Get-Value $demo 'Start') -eq 'DWord:2') 'the service starts with Windows again'
+Assert-Same $before (Get-Snapshot) 'and so does the startup app'
+& sc.exe delete CsFpsOsDemo | Out-Null
+
 # Leave the runner as it was.
 Remove-Item (Join-Path $startup 'CsFpsOsTest.lnk')
 Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' 'CsFpsOsTest'

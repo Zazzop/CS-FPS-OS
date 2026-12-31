@@ -16,8 +16,8 @@ Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 
 $script:BackupDir   = Join-Path $env:ProgramData 'CS-FPS-OS'
-$script:AllSteps    = @('Services', 'Tweaks', 'Svchost', 'Tasks', 'Network', 'CS2', 'Gpu', 'Apps')
-$script:BackupLists = @('Registry', 'Services', 'Tasks', 'Defender', 'NicProps', 'NicPower', 'NicBindings', 'QosPolicies', 'Features')
+$script:AllSteps    = @('Services', 'Tweaks', 'Svchost', 'Tasks', 'Network', 'CS2', 'Gpu', 'Background', 'Apps')
+$script:BackupLists = @('Registry', 'Services', 'Tasks', 'Defender', 'NicProps', 'NicPower', 'NicBindings', 'QosPolicies', 'Features', 'OtherServices')
 $script:RegKinds    = @('String', 'ExpandString', 'Binary', 'DWord', 'QWord', 'MultiString')
 $script:Preview     = $false
 $script:HwCache     = @{}
@@ -35,6 +35,7 @@ $script:SidSystem   = New-Object System.Security.Principal.SecurityIdentifier 'S
 . (Join-Path $PSScriptRoot 'CSFPSOS.Checks.ps1')
 . (Join-Path $PSScriptRoot 'CSFPSOS.Connection.ps1')
 . (Join-Path $PSScriptRoot 'CSFPSOS.Clean.ps1')
+. (Join-Path $PSScriptRoot 'CSFPSOS.Background.ps1')
 
 function Get-CsProfile { Import-PowerShellDataFile (Join-Path $PSScriptRoot 'profile.psd1') }
 
@@ -186,6 +187,7 @@ function New-CsState([string[]]$Steps) {
         NicPower    = New-Object System.Collections.ArrayList
         QosPolicies = New-Object System.Collections.ArrayList
         Features    = New-Object System.Collections.ArrayList
+        OtherServices = New-Object System.Collections.ArrayList
         AppxRemoved = New-Object System.Collections.ArrayList
     }
 }
@@ -383,6 +385,7 @@ function Invoke-CsChange($Change) {
         'NicBindings' { Disable-NetAdapterBinding -Name $e.Adapter -ComponentID $e.ComponentID -ErrorAction Stop }
         'QosPolicies' { New-NetQosPolicy -Name $e -AppPathNameMatchCondition 'cs2.exe' -IPProtocolMatchCondition Both -DSCPAction $Change.New -NetworkProfile All -ErrorAction Stop }
         'Features'    { Disable-WindowsOptionalFeature -Online -FeatureName $e -NoRestart -ErrorAction Stop }
+        'OtherServices' { Set-CsServiceStartValue $e.Name 4 }
         default       { throw "Unknown change type: $($Change.List)" }
     }
 }
@@ -783,14 +786,14 @@ function New-CsRestorePoint([string]$Text) {
 function Invoke-CsRun {
     <#
       Runs one or more steps with a single backup file, restore point and log.
-      Steps: Services, Tweaks, Svchost (also part of Tweaks with Extended), Tasks, Network, CS2, Gpu, Apps (Apps always runs last: it cannot be undone).
-      Options: Extended, Max, KeepPrinter, KeepBluetooth, KeepWifi, KeepOneDrive, KeepStartup, DefenderExclusion, Hags.
+      Steps: Services, Tweaks, Svchost (also part of Tweaks with Extended), Tasks, Network, CS2, Gpu, Background (only what Off names), Apps (Apps always runs last: it cannot be undone).
+      Options: Extended, Max, KeepPrinter, KeepBluetooth, KeepWifi, KeepOneDrive, KeepStartup, DefenderExclusion, Hags, Off (names for Background).
       -Preview: read-only; prints what would change and writes nothing.
       Returns one object: Changed, Failed (single changes), FailedSteps, Backup.
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][ValidateSet('Services', 'Tweaks', 'Svchost', 'Tasks', 'Network', 'CS2', 'Gpu', 'Apps')][string[]]$Steps,
+        [Parameter(Mandatory)][ValidateSet('Services', 'Tweaks', 'Svchost', 'Tasks', 'Network', 'CS2', 'Gpu', 'Background', 'Apps')][string[]]$Steps,
         [hashtable]$Options = @{},
         [switch]$Preview
     )
@@ -906,6 +909,7 @@ function Test-CsRestoreEntry([string]$List, $Entry, $Allow, $P) {
             'NicBindings' { return $P.NicBindings -contains $Entry.ComponentID }
             'QosPolicies' { return $Entry -eq $script:QosName }
             'Features'    { return $Entry -eq 'Recall' }
+            'OtherServices' { return [bool](Test-CsOtherServiceEntry $Entry $P) }
         }
     } catch { Write-Verbose "Unreadable entry in ${List}: $($_.Exception.Message)" }
     $false
@@ -915,6 +919,7 @@ function Get-CsEntryText([string]$List, $Entry) {
     switch ($List) {
         'Registry'    { return "$($Entry.Path)\$($Entry.Name)" }
         'Services'    { return "service $($Entry.Name)" }
+        'OtherServices' { return "service $($Entry.Name)" }
         'Tasks'       { return "task $($Entry.Path)$($Entry.Name)" }
         'NicProps'    { return "$($Entry.Adapter): $($Entry.Keyword)" }
         'NicPower'    { return "$($Entry.Adapter): power saving" }
@@ -982,6 +987,11 @@ function Restore-CsEntry([string]$List, $Entry) {
         'NicPower' { Set-CsAdapterTurnOff $adapter.Name 'Enabled' }
         'NicBindings' { Enable-NetAdapterBinding -Name $adapter.Name -ComponentID $Entry.ComponentID -ErrorAction Stop }
         'QosPolicies' { if (Get-NetQosPolicy -Name $Entry -ErrorAction SilentlyContinue) { Remove-NetQosPolicy -Name $Entry -Confirm:$false -ErrorAction Stop } }
+        'OtherServices' {
+            $key = "HKLM:\SYSTEM\CurrentControlSet\Services\$($Entry.Name)"
+            if (-not (Test-Path -LiteralPath $key)) { return 'Gone' }
+            if ((Get-CsRegValue $key 'Start') -ne [int]$Entry.Start) { Set-CsServiceStartValue $Entry.Name ([int]$Entry.Start) }
+        }
         'Features' { Enable-WindowsOptionalFeature -Online -FeatureName $Entry -NoRestart -ErrorAction Stop | Out-Null }
     }
     'Done'
@@ -1137,5 +1147,5 @@ function Show-CsRetiredHint($P) {
 }
 
 Export-ModuleMember -Function Get-CsProfile, Test-CsAdmin, Test-CsHardware, Invoke-CsRun, Invoke-CsRestore,
-    Get-CsAudit, Get-CsAuditData, Show-CsAudit, Export-CsAuditHtml, Export-CsAuditJson, Compare-CsAudit, Test-CsConnection, Invoke-CsClean, Save-CsSnapshot, Compare-CsSnapshot,
+    Get-CsAudit, Get-CsAuditData, Show-CsAudit, Export-CsAuditHtml, Export-CsAuditJson, Compare-CsAudit, Test-CsConnection, Invoke-CsClean, Show-CsBackground, Select-CsBackground, Save-CsSnapshot, Compare-CsSnapshot,
     Get-CsGpus, Get-CsGpuState, Show-CsGpuReport, Get-CsCs2Exe, Get-CsSteamLibraries

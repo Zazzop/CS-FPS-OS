@@ -54,6 +54,7 @@ Audit changes nothing. It can also save its result and compare two results:
 
 - **The Search window**, with the Windows policy "Fully disable Search UI" (`DisableSearch`). Typing in Start, `Win+S` and the Search button stop working. File Explorer keeps its own search box. Without the policy, Search keeps `SearchHost.exe` and 6 WebView2 processes open in our test machine. Whether all of them go away with it is not measured yet.
 - **The data usage page** (`DusmSvc`), and with it data limits for metered networks. It runs in a `svchost.exe` of its own.
+- **AutoPlay** (`ShellHWDetection`): no window opens when you plug in a USB drive. Open the drive in File Explorer. The prompt to unlock a BitLocker USB drive may not appear by itself either.
 
 With `-Extended`, add `-KeepOneDrive` to keep OneDrive. It is kept anyway when your Desktop, Documents or Pictures are backed up to it.
 The policies that block consumer app installs (`CloudContent`) only act on Enterprise and Education; on Home and Pro the per-user values do the work.
@@ -196,6 +197,15 @@ What we found on background programs and CS2. Small tests by single people, none
 | **NVIDIA Instant Replay** | [Less load helped](https://github.com/Danil1ch/Windows-11-CS2-Optimization-Research): shorter replay, lower bitrate | Switch it off if you do not use it |
 | **RGB software** | SignalRGB: [lower 0.2 % lows in one game, no difference in another](https://tech.yahoo.com/gaming/articles/microstutter-games-rgb-software-might-160017246.html). Not tested in CS2 | Save the lighting to the device if it can, then close the program |
 
+## 🔎 Background programs
+
+`scripts\Background.ps1` shows which programs of other companies start with Windows and how much memory and processor time they use. Type the numbers you do not need; Enter changes nothing. `-Preview` only lists.
+
+- Anti-cheat, graphics and sound drivers, cooling software, antivirus, VPN, and the updaters of browsers and Office stay, also when you name them.
+- It is not part of **[1] Apply**, because only you know which of these programs you use. **[2] Revert** undoes it.
+- Memory: the private working set, as in Task Manager. CPU: average share of one core since the program started.
+- Free memory alone does not raise FPS while memory is not full. A program that keeps the processor busy during a match can cost some, so look at the CPU column first.
+
 ## 🧹 Clean
 
 `scripts\Clean.ps1` deletes temp files older than a day and empties the DNS cache. It is never part of Apply, and `-Preview` shows how much it would free.
@@ -257,6 +267,7 @@ It shows processes, running services, RAM, CPU load, context switches, interrupt
 | `scripts\Tasks.ps1 [-Extended] [-KeepOneDrive] [-KeepStartup <names>]` | Scheduled tasks + startup apps |
 | `scripts\Network.ps1 [-Extended]` | Network adapters |
 | `scripts\CS2.ps1 [-Extended] [-DefenderExclusion]` | cs2.exe; optional Defender exclusion |
+| `scripts\Background.ps1 [-Off <names>]` | Other companies' programs that start with Windows: lists their memory and processor use, switches off what you pick |
 | `scripts\Svchost.ps1` | svchost grouping only (also part of `-Extended`) |
 | `scripts\GPU.ps1 [-Hags]` | GPU report; optional GPU scheduling |
 | `scripts\Apps.ps1 [-Extended] [-KeepOneDrive]` | App removal |
