@@ -1,6 +1,6 @@
 #requires -Version 5.1
 <# Disables services a CS2 PC does not need. Printer / Bluetooth / Wi-Fi / laptop / touch / domain groups stay on when this PC needs them.
-   -Max also switches off printing (even with a printer, unless -KeepPrinter) and the services of virtual machines, WSL, Docker and the data usage page.
+   -Max also switches off printing (even with a printer, unless -KeepPrinter) and the services of virtual machines, WSL, Docker, AutoPlay and the data usage page.
    -Extended adds Search indexing, SysMain, crash reports, diagnostics, clipboard history, Night light / Phone Link and Intel, HP and Dell telemetry. -Preview shows the plan without changing anything. #>
 [CmdletBinding()]
 param([switch]$Extended, [switch]$Max, [switch]$KeepPrinter, [switch]$KeepBluetooth, [switch]$KeepWifi, [switch]$Preview)

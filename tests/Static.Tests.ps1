@@ -136,6 +136,23 @@ Describe 'Default, Extended and Retired' {
         }
         (Get-Command (Join-Path $root 'scripts\Tweaks.ps1')).Parameters.Keys | Should -Contain 'Max'
     }
+    It 'switches the UAC prompt off with -Max only, and never UAC itself (EnableLUA)' {
+        InModuleScope CSFPSOS {
+            Mock Test-CsHardware { $false }
+            Mock Get-CsRegValue { }
+            Mock Test-CsActiveHoursFree { $false }
+            Mock Get-WindowsOptionalFeature { }
+            Mock New-CsRegChange { "$Path|$Name=$Value" }
+            $p = Get-CsProfile
+            $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+            $uac = { param($O) @(Step-Tweaks $p $O 6>$null | Where-Object { $_ -like "$key|*" } | Sort-Object) }
+            @(& $uac @{ Extended = $true }).Count | Should -Be 0
+            & $uac @{ Max = $true } | Should -Be @("$key|ConsentPromptBehaviorAdmin=0", "$key|PromptOnSecureDesktop=0")
+            $allow = Get-CsRestoreAllowList $p
+            Test-CsRestoreRegistry ([pscustomobject]@{ Path = $key; Name = 'ConsentPromptBehaviorAdmin'; Existed = $true; Kind = 'DWord'; Value = 5 }) $allow | Should -BeTrue
+            Test-CsRestoreRegistry ([pscustomobject]@{ Path = $key; Name = 'EnableLUA'; Existed = $true; Kind = 'DWord'; Value = 0 }) $allow | Should -BeFalse
+        }
+    }
     It 'every step script has -Extended and -Preview' {
         foreach ($s in 'All', 'Services', 'Tweaks', 'Tasks', 'Network', 'CS2', 'Apps') {
             $keys = (Get-Command (Join-Path $root "scripts\$s.ps1")).Parameters.Keys

@@ -54,6 +54,8 @@ Audit hiçbir şeyi değiştirmez. Sonucu dosyaya kaydedebilir ve iki sonucu kar
 
 - **Arama penceresi**, Windows'un "Fully disable Search UI" ilkesiyle (`DisableSearch`). Başlat'ta yazarak arama, `Win+S` ve Ara düğmesi çalışmaz. Dosya Gezgini'nin kendi arama kutusu kalır. Bu ilke yokken arama, test makinemizde `SearchHost.exe` ile 6 WebView2 işlemini açık tutuyordu. İlkeyle hepsinin kapanıp kapanmadığı henüz ölçülmedi.
 - **Veri kullanımı sayfası** (`DusmSvc`) ve onunla birlikte tarifeli ağlardaki veri sınırı. Kendine ait bir `svchost.exe` içinde çalışır.
+- **Otomatik Kullan** (`ShellHWDetection`): USB bellek takınca pencere açılmaz, sürücüyü Dosya Gezgini'nden açarsın. BitLocker'lı USB belleğin kilit açma penceresi de kendiliğinden çıkmayabilir.
+- **UAC penceresi** (`ConsentPromptBehaviorAdmin = 0`, `PromptOnSecureDesktop = 0`): Windows'taki kaydırıcının "Hiçbir zaman bildirme" konumuyla aynıdır. Yönetici izni isteyen program sormadan alır, **zararlı yazılım da**. İşlem sayısını azaltmaz, FPS kazandırmaz; yalnızca onay tıklamasını kaldırır. UAC'nin kendisi açık kalır (`EnableLUA`'ya dokunulmaz), yani programlar istemedikçe yine yönetici izni olmadan başlar. Standart (yönetici olmayan) hesapta parola yine sorulur. Yalnızca pencereyi geri getirmek için kaydırıcıyı varsayılana al: Denetim Masası > Kullanıcı Hesapları > Kullanıcı Hesabı Denetimi ayarlarını değiştir.
 
 `-Extended` ile birlikte `-KeepOneDrive` verirsen OneDrive kalır. Masaüstü, Belgeler ya da Resimler klasörün OneDrive'a yedekleniyorsa zaten kaldırılmaz.
 Otomatik uygulama kurulumunu engelleyen ilkeler (`CloudContent`) yalnızca Enterprise ve Education sürümlerinde işler; Home ve Pro'da işi kullanıcıya özel değerler yapar.
@@ -198,6 +200,15 @@ Arka plan programları ve CS2 hakkında bulduklarımız. Hepsi tek kişilerin k�
 | **NVIDIA Instant Replay** | [Yükünü azaltmak işe yaradı](https://github.com/Danil1ch/Windows-11-CS2-Optimization-Research): daha kısa kayıt, daha düşük bit hızı | Kullanmıyorsan kapat |
 | **RGB yazılımı** | SignalRGB: [bir oyunda %0,2 low düştü, başka birinde fark yok](https://tech.yahoo.com/gaming/articles/microstutter-games-rgb-software-might-160017246.html). CS2'de denenmedi | Mümkünse ışık ayarını cihaza kaydet, sonra programı kapat |
 
+## 🔎 Arka plan programları
+
+`scripts\Background.ps1`, Windows'la birlikte başlayan ve Windows'un parçası olmayan programları, kullandıkları bellek ve işlemciyle birlikte gösterir. Gerekmeyenlerin numarasını yaz; Enter hiçbir şeyi değiştirmez. `-Preview` yalnızca listeler.
+
+- Hile koruması, ekran kartı ve ses sürücüleri, soğutma yazılımı, antivirüs, VPN, tarayıcı ve Office güncelleyicileri, adını yazsan bile açık kalır.
+- **[1] Apply**'ın parçası değildir, çünkü hangilerini kullandığını yalnızca sen bilirsin. **[2] Revert** geri alır.
+- Bellek: Görev Yöneticisi'ndeki gibi özel çalışma kümesi. CPU: program başladığından beri bir çekirdeğin ortalama kullanımı.
+- Bellek dolmadıkça boş bellek tek başına FPS artırmaz. Maç sırasında işlemciyi meşgul eden bir program ise FPS'e mal olabilir; bu yüzden önce CPU sütununa bak.
+
 ## 🧹 Temizlik
 
 `scripts\Clean.ps1` bir günden eski geçici dosyaları siler ve DNS önbelleğini boşaltır. Apply'ın parçası değildir; `-Preview` ne kadar yer açılacağını gösterir.
@@ -259,6 +270,7 @@ Restore her yedeği kullanmadan önce denetler; ayrıntı için [Güvenlik](#-g�
 | `scripts\Tasks.ps1 [-Extended] [-KeepOneDrive] [-KeepStartup <adlar>]` | Zamanlanmış görevler + başlangıç uygulamaları |
 | `scripts\Network.ps1 [-Extended]` | Ağ adaptörleri |
 | `scripts\CS2.ps1 [-Extended] [-DefenderExclusion]` | cs2.exe; isteğe bağlı Defender istisnası |
+| `scripts\Background.ps1 [-Off <adlar>]` | Windows'la başlayan, Windows dışı programlar: bellek ve işlemci kullanımını listeler, seçtiklerini kapatır |
 | `scripts\Svchost.ps1` | Yalnızca svchost birleştirme (`-Extended` içinde de var) |
 | `scripts\GPU.ps1 [-Hags]` | Ekran kartı raporu; isteğe bağlı GPU zamanlaması |
 | `scripts\Apps.ps1 [-Extended] [-KeepOneDrive]` | Uygulama kaldırma |
@@ -279,6 +291,7 @@ CS-FPS-OS yönetici olarak çalışır. Bu yüzden hem çalıştırması hem ger
 - **Varsayılan olarak antivirüs kör noktası yok.** Defender açık kalır ve istisna eklenmez. `-DefenderExclusion` CS2 klasörünü taramadan çıkarır. Ancak Steam kütüphanelerine kullanıcı yazabildiği için zararlı yazılım o klasörde Defender'dan saklanabilir. Kazancı yalnızca biraz daha hızlı yüklemedir.
 - **Güvenlik yamaları gelmeye devam eder.** Windows Update, Edge ve WebView2 güncellenmeyi sürdürür. Windows Update duraklatılmaz, yalnızca etkin saatlerde yeniden başlatmaz.
 - **Extended'ın bir bedeli var.** svchost birleştirme servisleri yeniden ortak işlemlere koyar ve aralarındaki yalıtımı zayıflatır. Hata raporları ve tanılama kapanır.
+- **`-Max`, dolayısıyla [1] Apply, UAC penceresini kapatır.** Bir program yönetici izni alırken artık sana sorulmaz. Yalnızca güvendiğin programları çalıştır ya da kaydırıcıyı geri al.
 - **Kernel bütünlüğüne dokunulmaz.** `bcdedit` kullanılmaz; VBS/HVCI/Secure Boot/TPM ve exploit korumaları değiştirilmez. Testler ve CI bunu zorunlu kılar.
 - **Doğru hesap.** Yönetici izni veren hesap oturum açmış oyuncu değilse uyarı alırsın. Aksi halde kullanıcıya özel ayarlar yanlış profile yazılırdı.
 

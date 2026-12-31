@@ -57,6 +57,8 @@ Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS
 > **Removed apps do not come back with Revert**, and notes, mail accounts or recordings kept only in them can be lost. Save them first.
 >
 > **These stop working until you Revert:** 🔍 Windows Search (typing in Start) · 🖨️ printing · 💻 virtual machines, WSL, Docker · 🌙 Night light · 📋 `Win+V` history · 📱 Phone Link · 🖥️ Remote Desktop and file sharing
+>
+> **The UAC prompt is switched off:** programs get administrator rights without asking you, malware included. Revert brings it back.
 
 ## 📚 More
 

@@ -44,7 +44,8 @@ $applyCosts = @(
     'Crash reports and diagnostics off: crashes are harder to explain, troubleshooters stop working'
     'No Night light, Phone Link, Win+V history, Remote Desktop, file sharing or mobile hotspot'
     'PRINTING off, even if you have a printer. Hyper-V, WSL, VMware, VirtualBox and Docker stop working'
-    'Store apps may not run in the background: no notifications from them. No data usage page or data limits'
+    'Store apps may not run in the background: no notifications from them. No data usage page or data limits. No AutoPlay for USB drives'
+    'UAC PROMPT OFF:           Windows no longer asks before a program gets administrator rights. Malware is not asked either'
     'Network power saving and interrupt moderation off, DSCP 46 and no fullscreen optimizations for cs2.exe'
 )
 $removedApps = @(

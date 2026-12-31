@@ -6,12 +6,12 @@
 #   * The top level is what every run applies.
 #   * Extended is added only by -Extended: reversible, but it costs a feature or some isolation, or nobody has
 #     shown that it helps. It also holds the apps whose removal can take your data with it.
-#   * Max is added only by -Max: printing, virtual machines and the Search window off, whatever the hardware.
+#   * Max is added only by -Max: printing, virtual machines, the Search window and the UAC prompt off, whatever the hardware.
 #   * Retired is what older versions changed and this one does not. Apply ignores it, Restore still accepts it.
 #     NEVER just delete an entry from a list: move it to Retired, or people who applied it cannot undo it.
 @{
     # Written into audit reports.
-    Version = '1.5.0'
+    Version = '1.6.0'
 
     # Last day of security updates per Windows 11 build (Audit warns after it). Source:
     # https://learn.microsoft.com/windows/release-health/supported-versions-windows-client
@@ -167,6 +167,15 @@
     # software, password managers, OEM fan and power tools, touchpads, streaming tools. Everything else is switched off the same
     # way Task Manager does it (StartupApproved), so it is reversible.
     StartupKeep = 'steam|faceit|discord|teamspeak|ts3|mumble|nvidia|nvcontainer|amd|radeon|intel|igfx|realtek|rtk|audio|nahimic|sonic|voicemeeter|wave|poly|plantronics|jabra|sennheiser|epos|beyerdynamic|audeze|astro|turtle|creative|fiio|logi|lghub|razer|steelseries|zowie|hyperx|wooting|corsair|icue|glorious|pulsar|vaxee|lamzu|endgame|finalmouse|synaptics|syntp|elan|etd|ctfmon|armoury|asus|rog|msi|dragon|gigabyte|aorus|lenovo|vantage|legion|dell|alienware|omen|acer|predator|nitrosense|clevo|controlcenter|defender|securityhealth|bitdefender|kaspersky|avast|avg|eset|egui|norton|malwarebytes|mcafee|sophos|webroot|trend|avira|f-secure|panda|comodo|nordvpn|protonvpn|windscribe|mullvad|expressvpn|surfshark|wireguard|openvpn|tailscale|bitwarden|1password|keepass|dashlane|lastpass|yubi|obs|streamlabs|elgato|streamdeck|nvbroadcast|broadcast|360safe|360tray|huorong|hipstray|qqpctray|g data|drweb|spideragent|zonealarm|totalav|k7|emsisoft|ahnlab|quick heal|cloudflare|private internet access|pia-client|cyberghost|cisco|forti|globalprotect|zerotier|hamachi|adguard|nzxt|fancontrol|fan control|l-connect|roccat|signalrgb|voicemod|dolby|dts'
+
+    # scripts\Background.ps1 lists the software of other companies that starts with Windows and switches off what the user picks.
+    # These stay whatever the user picks. Match is tested at the start of a word in the name, description and path.
+    BackgroundKeep = @(
+        @{ Why = 'anti-cheat'; Match = 'faceit|steam client service|easyanticheat|easy anti-cheat|eaanticheat|battleye|beservice|vgc\b|vgk\b|vanguard' }
+        @{ Why = 'driver, sound or cooling'; Match = 'nvidia|nvdisplay|nvcontainer|amd|radeon|realtek|rtk|igfx|igcc|intel\(r\) graphics|audio|nahimic|sonic studio|dolby|dts|synaptics|elan|thunderbolt|nzxt|fancontrol|fan control|l-connect' }
+        @{ Why = 'security or VPN'; Match = 'defender|securityhealth|bitdefender|kaspersky|avast|avg|eset|norton|malwarebytes|mcafee|sophos|webroot|trend micro|avira|f-secure|panda security|comodo|360safe|huorong|g data|drweb|zonealarm|totalav|emsisoft|ahnlab|nordvpn|protonvpn|proton vpn|windscribe|mullvad|expressvpn|surfshark|wireguard|openvpn|tailscale|cloudflare|cisco|forti|globalprotect|zerotier' }
+        @{ Why = 'security updates'; Match = 'edgeupdate|google ?updat|gupdate|mozilla ?maintenance|brave ?(?:elevation|update)|clicktorun' }
+    )
 
     # Registry values. HKCU applies to the account that runs the script.
     Registry = @(
@@ -332,12 +341,17 @@
             'vmicguestinterface', 'vmicheartbeat', 'vmickvpexchange', 'vmicrdv', 'vmicshutdown', 'vmictimesync', 'vmicvmsession', 'vmicvss',
             'VMAuthdService', 'VMnetDHCP', 'VMware NAT Service', 'VMUSBArbService',   # VMware
             'VBoxSDS', 'com.docker.service',                                         # VirtualBox, Docker Desktop
-            'DusmSvc'                                                                # data usage page and data limits; one svchost.exe of its own
+            'DusmSvc',                                                               # data usage page and data limits; one svchost.exe of its own
+            'ShellHWDetection'                                                       # AutoPlay: nothing opens by itself when a USB drive is plugged in. No FPS
         )
         Registry = @(
             # Policy "Fully disable Search UI": typing in Start, Win+S and the Search button do nothing any more. Apps are opened from
             # the Start menu list. File Explorer has its own search box
             @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search'; Name = 'DisableSearch'; Kind = 'DWord'; Value = 1 }
+            # UAC at "Never notify": administrators get no prompt any more, so any program can take administrator rights unasked.
+            # No process fewer, no FPS. NEVER add EnableLUA = 0: it removes the split between normal and administrator programs
+            @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'; Name = 'ConsentPromptBehaviorAdmin'; Kind = 'DWord'; Value = 0 }
+            @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'; Name = 'PromptOnSecureDesktop'; Kind = 'DWord'; Value = 0 }
         )
     }
 
