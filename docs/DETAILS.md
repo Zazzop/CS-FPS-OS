@@ -55,6 +55,7 @@ Audit changes nothing. It can also save its result and compare two results:
 - **The Search window**, with the Windows policy "Fully disable Search UI" (`DisableSearch`). Typing in Start, `Win+S` and the Search button stop working. File Explorer keeps its own search box. Without the policy, Search keeps `SearchHost.exe` and 6 WebView2 processes open in our test machine. Whether all of them go away with it is not measured yet.
 - **The data usage page** (`DusmSvc`), and with it data limits for metered networks. It runs in a `svchost.exe` of its own.
 - **AutoPlay** (`ShellHWDetection`): no window opens when you plug in a USB drive. Open the drive in File Explorer. The prompt to unlock a BitLocker USB drive may not appear by itself either.
+- **The UAC prompt** (`ConsentPromptBehaviorAdmin = 0`, `PromptOnSecureDesktop = 0`), the same as the "Never notify" position of the slider in Windows. Programs that ask for administrator rights get them without a question, **and so does malware**. It saves no process and gives no FPS, only the click. UAC itself stays on (`EnableLUA` is not touched), so programs still start without administrator rights unless they ask. A standard (non-administrator) account still has to enter a password. To get only the prompt back, set the slider to its default: Control Panel > User Accounts > Change User Account Control settings.
 
 With `-Extended`, add `-KeepOneDrive` to keep OneDrive. It is kept anyway when your Desktop, Documents or Pictures are backed up to it.
 The policies that block consumer app installs (`CloudContent`) only act on Enterprise and Education; on Home and Pro the per-user values do the work.
@@ -288,6 +289,7 @@ CS-FPS-OS runs as administrator, so it is built to be safe to run and safe to un
 - **No antivirus blind spots by default.** Defender stays on with no exclusions. `-DefenderExclusion` excludes the CS2 folder. Steam libraries are user-writable, so that folder would be a place malware could hide from Defender. The gain is only faster loading.
 - **Patches keep flowing.** Windows Update, Edge and WebView2 keep updating. Windows Update is not paused; it only avoids a restart during active hours.
 - **Extended has a price.** svchost grouping puts services back into shared processes, which weakens the isolation between them. Crash reports and diagnostics are off.
+- **`-Max`, and so [1] Apply, switches the UAC prompt off.** Nothing asks you any more before a program gets administrator rights. Run only programs you trust, or set the slider back.
 - **Kernel integrity untouched.** There is no `bcdedit`, no VBS/HVCI/Secure Boot/TPM change and no mitigation change. Tests and CI enforce it.
 - **Right account.** If the elevated account is not the signed-in gamer, you get a warning before per-user settings go to the wrong profile.
 

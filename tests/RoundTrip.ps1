@@ -66,6 +66,11 @@ Register-ScheduledTask -TaskPath '\' -TaskName 'MicrosoftEdgeUpdateTaskCsFpsOsTe
 # Sticky Keys at its default, Filter Keys in use.
 Set-Value 'HKCU:\Control Panel\Accessibility\StickyKeys' 'Flags' 'String' '510'
 Set-Value 'HKCU:\Control Panel\Accessibility\Keyboard Response' 'Flags' 'String' '127'
+# The UAC prompt at the Windows default. CI images can come with it off, and then there would be nothing to change.
+$uac = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+Set-Value $uac 'ConsentPromptBehaviorAdmin' 'DWord' 5
+Set-Value $uac 'PromptOnSecureDesktop' 'DWord' 1
+$enableLua = Get-Value $uac 'EnableLUA'
 
 function Get-Snapshot {
     $snap = [ordered]@{}
@@ -151,6 +156,8 @@ Assert ((Get-Value $layers $cs2) -eq 'String:~ RUNASADMIN DISABLEDXMAXIMIZEDWIND
 Assert ((Get-Value $storeTask 'State') -eq 'DWord:1') 'startup app from the Store switched off'
 Assert ($extended['qos|CS-FPS-OS CS2'] -eq 'True') 'QoS policy exists'
 Assert ((Get-Value 'HKLM:\SYSTEM\CurrentControlSet\Control' 'SvcHostSplitThresholdInKB') -eq 'DWord:-1') 'svchost grouping set'
+Assert ((Get-Value $uac 'ConsentPromptBehaviorAdmin') -eq 'DWord:0' -and (Get-Value $uac 'PromptOnSecureDesktop') -eq 'DWord:0') 'UAC prompt off'
+Assert ((Get-Value $uac 'EnableLUA') -eq $enableLua) 'UAC itself (EnableLUA) untouched'
 Assert ((Get-Value 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode') -eq 'DWord:2') 'GPU scheduling set with -Hags'
 $hit = @($changed | Where-Object { ($cfg.Retired.Services | ForEach-Object { "svc|$_" }) + ($cfg.Retired.Registry | ForEach-Object { "reg|$_" }) -contains $_ })
 Assert (-not $hit.Count) "Extended leaves retired settings alone $($hit -join ', ')"
@@ -164,6 +171,7 @@ Assert ((Get-OpenBackups).Count -eq $n) 'and writes no backup'
 Write-Host "`n######## 4. Restore" -ForegroundColor Cyan
 $r = Invoke-AsUser { Invoke-CsRestore }
 Assert-Same $before (Get-Snapshot) 'everything is back as it was'
+Assert ((Get-Value $uac 'ConsentPromptBehaviorAdmin') -eq 'DWord:5') 'UAC asks again'
 Assert ($r.Left -eq 0 -and $r.Skipped -eq 0 -and $r.Restored -eq $n) "$n backups restored completely"
 Assert (-not (Get-OpenBackups).Count) 'no backup left behind'
 

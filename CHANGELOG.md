@@ -5,6 +5,7 @@
 ### Added
 - `scripts\Background.ps1`: lists the software of other companies that starts with Windows, with its memory and processor use, and switches off only what you pick. Anti-cheat, drivers, antivirus, VPN and security updates are refused. Restore undoes it. It is not part of [1] Apply.
 - `-Max`: AutoPlay service (`ShellHWDetection`) off. One small service fewer, no FPS.
+- `-Max`, used by [1] Apply: **the UAC prompt is off** ("Never notify"). Programs get administrator rights without asking, malware included. No FPS. `EnableLUA` stays on. Restore undoes it.
 
 ## 1.5.0 (2026-12-29)
 

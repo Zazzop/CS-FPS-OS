@@ -57,6 +57,8 @@ Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS
 > **Kaldırılan uygulamalar Revert ile geri gelmez.** Yalnızca onlarda duran notlar, posta hesapları ve kayıtlar kaybolabilir. Önce yedekle.
 >
 > **Revert yapana kadar çalışmayanlar:** 🔍 Windows araması (Başlat'ta yazmak) · 🖨️ yazdırma · 💻 sanal makineler, WSL, Docker · 🌙 Gece ışığı · 📋 `Win+V` geçmişi · 📱 Phone Link · 🖥️ Uzak Masaüstü ve dosya paylaşımı
+>
+> **v1.5.0 sonrası sürümlerde UAC penceresi de kapanır:** programlar, zararlı yazılım da dahil, sana sormadan yönetici izni alır. Revert geri açar.
 
 ## 📚 Daha fazlası
 

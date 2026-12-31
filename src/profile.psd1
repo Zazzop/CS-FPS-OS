@@ -6,7 +6,7 @@
 #   * The top level is what every run applies.
 #   * Extended is added only by -Extended: reversible, but it costs a feature or some isolation, or nobody has
 #     shown that it helps. It also holds the apps whose removal can take your data with it.
-#   * Max is added only by -Max: printing, virtual machines and the Search window off, whatever the hardware.
+#   * Max is added only by -Max: printing, virtual machines, the Search window and the UAC prompt off, whatever the hardware.
 #   * Retired is what older versions changed and this one does not. Apply ignores it, Restore still accepts it.
 #     NEVER just delete an entry from a list: move it to Retired, or people who applied it cannot undo it.
 @{
@@ -348,6 +348,10 @@
             # Policy "Fully disable Search UI": typing in Start, Win+S and the Search button do nothing any more. Apps are opened from
             # the Start menu list. File Explorer has its own search box
             @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search'; Name = 'DisableSearch'; Kind = 'DWord'; Value = 1 }
+            # UAC at "Never notify": administrators get no prompt any more, so any program can take administrator rights unasked.
+            # No process fewer, no FPS. NEVER add EnableLUA = 0: it removes the split between normal and administrator programs
+            @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'; Name = 'ConsentPromptBehaviorAdmin'; Kind = 'DWord'; Value = 0 }
+            @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'; Name = 'PromptOnSecureDesktop'; Kind = 'DWord'; Value = 0 }
         )
     }
 

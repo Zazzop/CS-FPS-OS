@@ -55,6 +55,7 @@ Audit hiçbir şeyi değiştirmez. Sonucu dosyaya kaydedebilir ve iki sonucu kar
 - **Arama penceresi**, Windows'un "Fully disable Search UI" ilkesiyle (`DisableSearch`). Başlat'ta yazarak arama, `Win+S` ve Ara düğmesi çalışmaz. Dosya Gezgini'nin kendi arama kutusu kalır. Bu ilke yokken arama, test makinemizde `SearchHost.exe` ile 6 WebView2 işlemini açık tutuyordu. İlkeyle hepsinin kapanıp kapanmadığı henüz ölçülmedi.
 - **Veri kullanımı sayfası** (`DusmSvc`) ve onunla birlikte tarifeli ağlardaki veri sınırı. Kendine ait bir `svchost.exe` içinde çalışır.
 - **Otomatik Kullan** (`ShellHWDetection`): USB bellek takınca pencere açılmaz, sürücüyü Dosya Gezgini'nden açarsın. BitLocker'lı USB belleğin kilit açma penceresi de kendiliğinden çıkmayabilir.
+- **UAC penceresi** (`ConsentPromptBehaviorAdmin = 0`, `PromptOnSecureDesktop = 0`): Windows'taki kaydırıcının "Hiçbir zaman bildirme" konumuyla aynıdır. Yönetici izni isteyen program sormadan alır, **zararlı yazılım da**. İşlem sayısını azaltmaz, FPS kazandırmaz; yalnızca onay tıklamasını kaldırır. UAC'nin kendisi açık kalır (`EnableLUA`'ya dokunulmaz), yani programlar istemedikçe yine yönetici izni olmadan başlar. Standart (yönetici olmayan) hesapta parola yine sorulur. Yalnızca pencereyi geri getirmek için kaydırıcıyı varsayılana al: Denetim Masası > Kullanıcı Hesapları > Kullanıcı Hesabı Denetimi ayarlarını değiştir.
 
 `-Extended` ile birlikte `-KeepOneDrive` verirsen OneDrive kalır. Masaüstü, Belgeler ya da Resimler klasörün OneDrive'a yedekleniyorsa zaten kaldırılmaz.
 Otomatik uygulama kurulumunu engelleyen ilkeler (`CloudContent`) yalnızca Enterprise ve Education sürümlerinde işler; Home ve Pro'da işi kullanıcıya özel değerler yapar.
@@ -290,6 +291,7 @@ CS-FPS-OS yönetici olarak çalışır. Bu yüzden hem çalıştırması hem ger
 - **Varsayılan olarak antivirüs kör noktası yok.** Defender açık kalır ve istisna eklenmez. `-DefenderExclusion` CS2 klasörünü taramadan çıkarır. Ancak Steam kütüphanelerine kullanıcı yazabildiği için zararlı yazılım o klasörde Defender'dan saklanabilir. Kazancı yalnızca biraz daha hızlı yüklemedir.
 - **Güvenlik yamaları gelmeye devam eder.** Windows Update, Edge ve WebView2 güncellenmeyi sürdürür. Windows Update duraklatılmaz, yalnızca etkin saatlerde yeniden başlatmaz.
 - **Extended'ın bir bedeli var.** svchost birleştirme servisleri yeniden ortak işlemlere koyar ve aralarındaki yalıtımı zayıflatır. Hata raporları ve tanılama kapanır.
+- **`-Max`, dolayısıyla [1] Apply, UAC penceresini kapatır.** Bir program yönetici izni alırken artık sana sorulmaz. Yalnızca güvendiğin programları çalıştır ya da kaydırıcıyı geri al.
 - **Kernel bütünlüğüne dokunulmaz.** `bcdedit` kullanılmaz; VBS/HVCI/Secure Boot/TPM ve exploit korumaları değiştirilmez. Testler ve CI bunu zorunlu kılar.
 - **Doğru hesap.** Yönetici izni veren hesap oturum açmış oyuncu değilse uyarı alırsın. Aksi halde kullanıcıya özel ayarlar yanlış profile yazılırdı.
 
