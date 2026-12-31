@@ -39,7 +39,7 @@
 PowerShell'i **yönetici olarak** aç:
 
 ```powershell
-$v='v1.5.0'; $sha='BC868BBF3F8882E4AE053F064F5651DE710C5495AB4DAE66DDB484A20A0FDFEF'; $z="$env:TEMP\CS-FPS-OS-$v.zip"; $d="$env:TEMP\CS-FPS-OS-$v"
+$v='v1.6.0'; $sha='35BB4FB2100C8861FF3FADDC68C1BAA8D346EA1C9EF8C938855CB6E8D711CE43'; $z="$env:TEMP\CS-FPS-OS-$v.zip"; $d="$env:TEMP\CS-FPS-OS-$v"
 iwr "https://github.com/Zazzop/CS-FPS-OS/releases/download/$v/CS-FPS-OS-$v.zip" -OutFile $z -UseBasicParsing
 if ((Get-FileHash $z -Algorithm SHA256).Hash -ne $sha) { Remove-Item $z; throw 'SHA-256 mismatch: download not trusted' }
 Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\CS-FPS-OS.ps1"
